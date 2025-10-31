@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <title>Kenar Tespiti Demo</title>
+    <style>
+        body{font-family:sans-serif;max-width:800px;margin:40px auto}
+        .row{display:flex;gap:20px;align-items:flex-start}
+        img{max-width:100%;height:auto;border:1px solid #ddd}
+        label{display:block;margin:.5rem 0}
+    </style>
+</head>
+<body>
+<h1>Kenar Tespiti (Canny / Laplacian)</h1>
+<input id="file" type="file" accept="image/*"/>
+
+<div class="row">
+    <div>
+        <h3>Orijinal</h3>
+        <img id="preview" />
+    </div>
+    <div>
+        <h3>Sonuç</h3>
+        <img id="result" />
+        <div style="margin-top:.5rem"><a id="download" download="edges.png">Sonucu indir</a></div>
+    </div>
+</div>
+
+<fieldset style="margin-top:1rem">
+    <legend>Canny Parametreleri</legend>
+    <label>Düşük eşik: <input id="low" type="number" value="100"></label>
+    <label>Yüksek eşik: <input id="high" type="number" value="200"></label>
+    <button id="runCanny">Canny Çalıştır</button>
+</fieldset>
+
+<fieldset style="margin-top:1rem">
+    <legend>Laplacian Parametreleri</legend>
+    <label>Kernel boyutu (tek sayı): <input id="ksize" type="number" value="3"></label>
+    <button id="runLap">Laplacian Çalıştır</button>
+</fieldset>
+
+<script>
+    const fileInput = document.getElementById('file');
+    const preview = document.getElementById('preview');
+    const resultImg = document.getElementById('result');
+    const dl = document.getElementById('download');
+
+    fileInput.addEventListener('change', e => {
+        const f = e.target.files[0];
+        if (f) preview.src = URL.createObjectURL(f);
+    });
+
+    async function run(endpoint) {
+        const f = fileInput.files[0]; if (!f) return alert("Önce bir görsel seçin.");
+        const fd = new FormData();
+        fd.append("file", f);
+        if (endpoint === "canny") {
+            fd.append("low", document.getElementById('low').value);
+            fd.append("high", document.getElementById('high').value);
+        } else {
+            fd.append("ksize", document.getElementById('ksize').value);
+        }
+        const url = `${window.location.origin}/api/edges/${endpoint}`;
+        let res;
+        try {
+            res = await fetch(url, { method: "POST", body: fd });
+        } catch (e) {
+            return alert(`Ağ hatası: ${e}`);
+        }
+        if (!res.ok) {
+            const msg = await res.text().catch(() => "");
+            return alert(msg || `İşleme hatası (HTTP ${res.status}).`);
+        }
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        resultImg.src = blobUrl;
+        dl.href = blobUrl;
+    }
+
+    document.getElementById('runCanny').onclick = () => run("canny");
+    document.getElementById('runLap').onclick  = () => run("laplacian");
+</script>
+</body>
+</html>
