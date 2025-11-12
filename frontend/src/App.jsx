@@ -6,6 +6,7 @@ const algorithmOptions = [
   { value: 'LAPLACIAN', label: 'Laplacian' },
   { value: 'SOBEL', label: 'Sobel' },
   { value: 'SCHARR', label: 'Scharr' },
+  { value: 'ML_HED', label: 'HED (CNN)' },
 ]
 
 const presetOptions = {
@@ -26,6 +27,69 @@ const presetOptions = {
     { name: 'Standard', description: 'Blur açık', blur: true },
     { name: 'Raw gradients', description: 'Blur kapalı', blur: false },
   ],
+  ML_HED: [],
+}
+
+const overlayModes = [
+  { value: 'OVERLAY', label: 'Orijinal üzerine' },
+  { value: 'COLORIZED', label: 'Siyah zeminde renkli kenar' },
+  { value: 'NONE', label: 'Kenarsız (edge mask)' },
+]
+
+const overlayLabelByValue = overlayModes.reduce((acc, item) => {
+  acc[item.value] = item.label
+  return acc
+}, {})
+
+const overlayModeToCode = {
+  NONE: '0',
+  OVERLAY: '1',
+  COLORIZED: '2',
+}
+
+const codeToOverlayMode = {
+  '0': 'NONE',
+  '1': 'OVERLAY',
+  '2': 'COLORIZED',
+}
+
+const defaultOverlay = {
+  mode: 'OVERLAY',
+  color: '#00ffff',
+  opacity: 60,
+  thick: false,
+}
+
+function hexToRgb(hex) {
+  if (!hex) {
+    return { r: 0, g: 255, b: 255 }
+  }
+  const normalized = hex.replace('#', '')
+  const value = Number.parseInt(normalized, 16)
+  return {
+    r: (value >> 16) & 255,
+    g: (value >> 8) & 255,
+    b: value & 255,
+  }
+}
+
+function resolveOverlayLabel(mode) {
+  if (!mode) return null
+  if (overlayLabelByValue[mode]) return overlayLabelByValue[mode]
+  const normalized = codeToOverlayMode[mode]
+  if (normalized && overlayLabelByValue[normalized]) {
+    return overlayLabelByValue[normalized]
+  }
+  return null
+}
+
+function normalizeOverlayMode(mode) {
+  if (!mode) return defaultOverlay.mode
+  if (overlayLabelByValue[mode]) {
+    return mode
+  }
+  const normalized = codeToOverlayMode[mode]
+  return normalized ?? defaultOverlay.mode
 }
 
 const defaultParams = {
@@ -35,8 +99,72 @@ const defaultParams = {
   sobelKsize: '3',
 }
 
+const parameterHints = {
+  CANNY: [
+    {
+      label: 'Düşük Eşik',
+      description:
+        'Gradient büyüklüğü bu değerin altında kalan kenarlar bastırılır. Düşük değer daha fazla kenar yakalar ama gürültü artar.',
+    },
+    {
+      label: 'Yüksek Eşik',
+      description:
+        'Gradient büyüklüğü bu değerin üzerindeki kenarlar kesin kenar kabul edilir. Düşük eşikten yüksek olmalı.',
+    },
+    {
+      label: 'Gaussian Blur',
+      description:
+        'Gürültüyü azaltır ve yanlış kenarları engeller. Gürültülü görüntülerde açık tutmak önerilir.',
+    },
+  ],
+  LAPLACIAN: [
+    {
+      label: 'Kernel Boyutu',
+      description:
+        '2. türev operatörünün boyutu. 3 küçük detaylar için, 5 ve üzeri daha kalın kenarlar üretir.',
+    },
+    {
+      label: 'Gaussian Blur',
+      description:
+        'Derinlikli ikinci türev hesaplamasında gürültüyü bastırır. Küçük detayları korumak için kapatabilirsiniz.',
+    },
+  ],
+  SOBEL: [
+    {
+      label: 'Kernel Boyutu',
+      description:
+        'Sobel X/Y filtrenin boyutu. 3 dengeli, 5 daha güçlü ancak gürültüye duyarlı gradient üretir.',
+    },
+    {
+      label: 'Gaussian Blur',
+      description:
+        'Gradient hesaplaması öncesi yumuşatma yaparak ters köşe parçaları ve parazitleri azaltır.',
+    },
+  ],
+  SCHARR: [
+    {
+      label: 'Gaussian Blur',
+      description:
+        'Scharr sabit 3×3 ile çalışır; blur açmak özellikle yüksek gürültüde daha temiz kenar verir.',
+    },
+  ],
+  ML_HED: [
+    {
+      label: 'Model',
+      description:
+        'Holistically-Nested Edge Detection (HED) modeli kullanılır. İlk çalıştırmada model dosyalarının hazır olduğundan emin olun.',
+    },
+    {
+      label: 'Blur',
+      description:
+        'Gerekirse overlay öncesi gürültüyü azaltmak için blur ekleyebilirsiniz; edge çıktısı model tarafından üretildiği için opsiyoneldir.',
+    },
+  ],
+}
+
 function App() {
   const [file, setFile] = useState(null)
+  const [files, setFiles] = useState([])
   const [previewUrl, setPreviewUrl] = useState('')
   const [resultUrl, setResultUrl] = useState('')
   const [algorithm, setAlgorithm] = useState('CANNY')
@@ -50,16 +178,45 @@ function App() {
   const [activePreset, setActivePreset] = useState(null)
   const [compareEnabled, setCompareEnabled] = useState(false)
   const [compareSplit, setCompareSplit] = useState(50)
+  const [overlayMode, setOverlayMode] = useState(defaultOverlay.mode)
+  const [overlayColor, setOverlayColor] = useState(defaultOverlay.color)
+  const [overlayOpacity, setOverlayOpacity] = useState(defaultOverlay.opacity)
+  const [overlayThick, setOverlayThick] = useState(defaultOverlay.thick)
+  const [overlayEnabled, setOverlayEnabled] = useState(true)
+  const [lastOverlayMode, setLastOverlayMode] = useState(defaultOverlay.mode)
+  const [analysis, setAnalysis] = useState(null)
+  const [customPresets, setCustomPresets] = useState(() => {
+    if (typeof window === 'undefined') return []
+    try {
+      const stored = window.localStorage.getItem('edge-presets')
+      return stored ? JSON.parse(stored) : []
+    } catch {
+      return []
+    }
+  })
+  const [presetName, setPresetName] = useState('')
+  const [imageStats, setImageStats] = useState(null)
+  const [autoSuggestion, setAutoSuggestion] = useState(null)
+  const [suggestionNote, setSuggestionNote] = useState('')
+  const [batchMode, setBatchMode] = useState(false)
+  const [batchDownloadUrl, setBatchDownloadUrl] = useState('')
+  const [processedFileNames, setProcessedFileNames] = useState([])
+  const [enableContours, setEnableContours] = useState(false)
+  const [minContourArea, setMinContourArea] = useState('100')
+  const [contourColor, setContourColor] = useState('#ff0000')
+  const [resultBlob, setResultBlob] = useState(null)
+  const [shareMessage, setShareMessage] = useState('')
+  const [tutorialMode, setTutorialMode] = useState(false)
 
   useEffect(() => {
-    if (!file) {
+    if (!file || batchMode) {
       setPreviewUrl('')
       return undefined
     }
     const url = URL.createObjectURL(file)
     setPreviewUrl(url)
     return () => URL.revokeObjectURL(url)
-  }, [file])
+  }, [file, batchMode])
 
   useEffect(() => {
     return () => {
@@ -69,15 +226,154 @@ function App() {
     }
   }, [resultUrl])
 
+  useEffect(() => {
+    return () => {
+      if (batchDownloadUrl) {
+        URL.revokeObjectURL(batchDownloadUrl)
+      }
+    }
+  }, [batchDownloadUrl])
+
+  useEffect(() => {
+    if (batchMode) {
+      setCompareEnabled(false)
+    }
+  }, [batchMode])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+    const params = new URLSearchParams(window.location.search)
+    if (!params.toString()) {
+      return
+    }
+
+    const alg = params.get('alg')
+    if (alg && algorithmOptions.some((item) => item.value === alg)) {
+      setAlgorithm(alg)
+    }
+
+    const lowParam = params.get('low')
+    if (lowParam !== null) {
+      setLow(lowParam)
+    }
+    const highParam = params.get('high')
+    if (highParam !== null) {
+      setHigh(highParam)
+    }
+    const ksizeParam = params.get('ksize')
+    if (ksizeParam !== null) {
+      setLaplaceKsize(ksizeParam)
+      setSobelKsize(ksizeParam)
+    }
+    const blurParam = params.get('blur')
+    if (blurParam !== null) {
+      setBlur(blurParam === 'true')
+    }
+
+    const batchParam = params.get('batch')
+    if (batchParam !== null) {
+      setBatchMode(batchParam === 'true')
+    }
+
+    const overlayParam = params.get('overlay')
+    if (overlayParam) {
+      const normalized = normalizeOverlayMode(overlayParam)
+      setOverlayMode(normalized)
+      const enabled = normalized !== 'NONE'
+      setOverlayEnabled(enabled)
+      setLastOverlayMode(enabled ? normalized : lastOverlayMode)
+    }
+    const overlayColorParam = params.get('ovColor')
+    if (overlayColorParam) {
+      setOverlayColor(overlayColorParam)
+    }
+    const overlayOpacityParam = params.get('ovOpacity')
+    if (overlayOpacityParam) {
+      const value = Number(overlayOpacityParam)
+      if (!Number.isNaN(value)) {
+        setOverlayOpacity(value)
+      }
+    }
+    const overlayThickParam = params.get('ovThick')
+    if (overlayThickParam !== null) {
+      setOverlayThick(overlayThickParam === 'true')
+    }
+
+    const contoursParam = params.get('contours')
+    if (contoursParam !== null) {
+      setEnableContours(contoursParam === 'true')
+    }
+    const contourAreaParam = params.get('contourArea')
+    if (contourAreaParam !== null) {
+      setMinContourArea(contourAreaParam)
+    }
+    const contourColorParam = params.get('contourColor')
+    if (contourColorParam) {
+      setContourColor(contourColorParam)
+    }
+    const tutorialParam = params.get('tutorial')
+    if (tutorialParam !== null) {
+      setTutorialMode(tutorialParam === 'true')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!shareMessage) {
+      return undefined
+    }
+    const timeout = setTimeout(() => setShareMessage(''), 3200)
+    return () => clearTimeout(timeout)
+  }, [shareMessage])
+
   const handleFileChange = (event) => {
     setError('')
+    setShareMessage('')
     const newFile = event.target.files?.[0]
     if (!newFile) {
       setFile(null)
       setActivePreset(null)
+      setAnalysis(null)
+      setImageStats(null)
+      setAutoSuggestion(null)
+      setSuggestionNote('')
+      setFiles([])
+      resetResult()
       return
     }
+    resetResult()
     setFile(newFile)
+    setFiles([])
+    setActivePreset(null)
+    setAnalysis(null)
+    setImageStats(null)
+    setAutoSuggestion(null)
+    setSuggestionNote('')
+  }
+
+  const handleBatchFilesChange = (event) => {
+    setError('')
+    setShareMessage('')
+    const selected = Array.from(event.target.files ?? [])
+    if (!selected.length) {
+      resetResult()
+      setFiles([])
+      setProcessedFileNames([])
+      return
+    }
+    resetResult()
+    setFiles(selected)
+    setProcessedFileNames([])
+  }
+
+  const handleBatchToggle = (newValue) => {
+    resetResult()
+    setShareMessage('')
+    setBatchMode(newValue)
+    setFile(null)
+    setFiles([])
+    setProcessedFileNames([])
   }
 
   const downloadName = useMemo(
@@ -87,15 +383,29 @@ function App() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    if (!file) {
+    if (batchMode) {
+      if (!files.length) {
+        setError('Önce en az bir görsel seçin.')
+        return
+      }
+    } else if (!file) {
       setError('Önce bir görsel seçin.')
       return
     }
+
     setLoading(true)
     setError('')
+    setShareMessage('')
 
     const params = new FormData()
-    params.append('file', file)
+    let endpoint = '/api/edges/detect'
+    if (batchMode) {
+      files.forEach((item) => {
+        params.append('files', item)
+      })
+    } else {
+      params.append('file', file)
+    }
     params.append('algorithm', algorithm)
     params.append('blur', String(blur))
 
@@ -107,9 +417,30 @@ function App() {
     } else if (algorithm === 'SOBEL') {
       params.append('ksize', sobelKsize || '')
     }
+    const effectiveOverlayMode = overlayEnabled ? overlayMode : 'NONE'
+    const overlayCode = overlayModeToCode[effectiveOverlayMode] ?? '1'
+    params.append('overlayMode', overlayCode)
+    params.append('overlayOpacity', overlayEnabled ? String((overlayOpacity ?? 60) / 100) : '0')
+    const { r, g, b } = hexToRgb(overlayEnabled ? overlayColor : defaultOverlay.color)
+    params.append('overlayR', String(r))
+    params.append('overlayG', String(g))
+    params.append('overlayB', String(b))
+    params.append('overlayThick', String(overlayEnabled ? Boolean(overlayThick) : false))
+    params.append('enableContours', String(Boolean(enableContours)))
+    if (enableContours) {
+      params.append('minContourArea', String(minContourArea || '100'))
+      const { r: cr, g: cg, b: cb } = hexToRgb(contourColor)
+      params.append('contourR', String(cr))
+      params.append('contourG', String(cg))
+      params.append('contourB', String(cb))
+    }
+
+    if (batchMode) {
+      endpoint = '/api/edges/detect/batch'
+    }
 
     try {
-      const response = await fetch('/api/edges/detect', {
+      const response = await fetch(endpoint, {
         method: 'POST',
         body: params,
       })
@@ -118,11 +449,32 @@ function App() {
         throw new Error(message || `HTTP ${response.status}`)
       }
       const blob = await response.blob()
-      if (resultUrl) {
-        URL.revokeObjectURL(resultUrl)
+      if (batchMode) {
+        if (batchDownloadUrl) {
+          URL.revokeObjectURL(batchDownloadUrl)
+        }
+        if (resultUrl) {
+          URL.revokeObjectURL(resultUrl)
+        }
+        const zipUrl = URL.createObjectURL(blob)
+        setBatchDownloadUrl(zipUrl)
+        const processed = files
+          .filter((item) => item && item.size > 0)
+          .map((item) => item.name)
+        setProcessedFileNames(processed)
+        setResultUrl('')
+        setAnalysis(null)
+        setResultBlob(null)
+      } else {
+        if (resultUrl) {
+          URL.revokeObjectURL(resultUrl)
+        }
+        const url = URL.createObjectURL(blob)
+        const analysisResult = await analyzeEdgeBlob(blob)
+        setResultUrl(url)
+        setAnalysis(analysisResult)
+        setResultBlob(blob)
       }
-      const url = URL.createObjectURL(blob)
-      setResultUrl(url)
     } catch (err) {
       setError(err.message || 'İşlem sırasında hata oluştu.')
     } finally {
@@ -134,14 +486,27 @@ function App() {
     if (resultUrl) {
       URL.revokeObjectURL(resultUrl)
     }
+    if (batchDownloadUrl) {
+      URL.revokeObjectURL(batchDownloadUrl)
+    }
     setResultUrl('')
     setError('')
     setCompareEnabled(false)
+    setAnalysis(null)
+    setBatchDownloadUrl('')
+    setProcessedFileNames([])
+    setResultBlob(null)
+    setShareMessage('')
   }
 
   const applyPreset = (preset) => {
     resetResult()
+    setShareMessage('')
     setActivePreset(preset.name)
+    const targetAlgorithm = preset.algorithm ?? algorithm
+    if (preset.algorithm) {
+      setAlgorithm(preset.algorithm)
+    }
     if (preset.low !== undefined) {
       setLow(String(preset.low))
     }
@@ -149,33 +514,530 @@ function App() {
       setHigh(String(preset.high))
     }
     if (preset.ksize !== undefined) {
-      if (algorithm === 'LAPLACIAN') {
+      if (targetAlgorithm === 'LAPLACIAN') {
         setLaplaceKsize(String(preset.ksize))
-      } else if (algorithm === 'SOBEL') {
+      } else if (targetAlgorithm === 'SOBEL') {
         setSobelKsize(String(preset.ksize))
       }
     }
     if (preset.blur !== undefined) {
       setBlur(Boolean(preset.blur))
     }
+    if (preset.overlayMode !== undefined) {
+      const normalized = normalizeOverlayMode(preset.overlayMode)
+      setOverlayMode(normalized)
+      setOverlayEnabled(normalized !== 'NONE')
+      if (normalized !== 'NONE') {
+        setLastOverlayMode(normalized)
+      }
+    } else {
+      setOverlayMode(defaultOverlay.mode)
+      setOverlayEnabled(true)
+      setLastOverlayMode(defaultOverlay.mode)
+    }
+    if (preset.overlayColor !== undefined) {
+      setOverlayColor(preset.overlayColor || defaultOverlay.color)
+    } else {
+      setOverlayColor(defaultOverlay.color)
+    }
+    if (preset.overlayOpacity !== undefined) {
+      setOverlayOpacity(Number(preset.overlayOpacity))
+    } else {
+      setOverlayOpacity(defaultOverlay.opacity)
+    }
+    if (preset.overlayThick !== undefined) {
+      setOverlayThick(Boolean(preset.overlayThick))
+    } else {
+      setOverlayThick(defaultOverlay.thick)
+    }
+    if (preset.enableContours !== undefined) {
+      setEnableContours(Boolean(preset.enableContours))
+    }
+    if (preset.minContourArea !== undefined) {
+      setMinContourArea(String(preset.minContourArea))
+    }
+    if (preset.contourColor !== undefined) {
+      setContourColor(preset.contourColor || '#ff0000')
+    }
   }
 
   const presetsForAlgorithm = presetOptions[algorithm] ?? []
 
+  useEffect(() => {
+    let cancelled = false
+    const computeStats = async () => {
+      const sourceFile = batchMode ? files[0] : file
+      if (!sourceFile) {
+        setImageStats(null)
+        setAutoSuggestion(null)
+        setSuggestionNote('')
+        return
+      }
+      try {
+        const bitmap =
+          typeof createImageBitmap === 'function'
+            ? await createImageBitmap(sourceFile)
+            : await new Promise((resolve, reject) => {
+                const img = new Image()
+                const objectUrl = URL.createObjectURL(sourceFile)
+                img.onload = () => {
+                  URL.revokeObjectURL(objectUrl)
+                  resolve(img)
+                }
+                img.onerror = (err) => {
+                  URL.revokeObjectURL(objectUrl)
+                  reject(err)
+                }
+                img.src = objectUrl
+              })
+
+        if (cancelled) {
+          if (typeof bitmap.close === 'function') bitmap.close()
+          return
+        }
+
+        const width = bitmap.width
+        const height = bitmap.height
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })
+        ctx.drawImage(bitmap, 0, 0, width, height)
+
+        if (typeof bitmap.close === 'function') {
+          bitmap.close()
+        } else if ('src' in bitmap) {
+          URL.revokeObjectURL(bitmap.src)
+        }
+
+        const { data } = ctx.getImageData(0, 0, width, height)
+        const histogram = new Array(256).fill(0)
+        let sum = 0
+        let sumSq = 0
+        for (let i = 0; i < data.length; i += 4) {
+          const value = Math.round((data[i] + data[i + 1] + data[i + 2]) / 3)
+          histogram[value] += 1
+          sum += value
+          sumSq += value * value
+        }
+        const totalPixels = data.length / 4
+        let cumulative = 0
+        let median = 0
+        const half = totalPixels / 2
+        for (let idx = 0; idx < histogram.length; idx += 1) {
+          cumulative += histogram[idx]
+          if (cumulative >= half) {
+            median = idx
+            break
+          }
+        }
+        const mean = totalPixels === 0 ? 0 : sum / totalPixels
+        const variance =
+          totalPixels === 0 ? 0 : sumSq / totalPixels - mean * mean
+        if (!cancelled) {
+          setImageStats({
+            width,
+            height,
+            mean,
+            median,
+            std: Math.sqrt(Math.max(variance, 0)),
+            totalPixels,
+          })
+        }
+      } catch (statsError) {
+        console.error('Image stats failed:', statsError)
+        if (!cancelled) {
+          setImageStats(null)
+          setAutoSuggestion(null)
+          setSuggestionNote('')
+        }
+      }
+    }
+    computeStats()
+    return () => {
+      cancelled = true
+    }
+  }, [file, files, batchMode])
+
+  useEffect(() => {
+    if (!imageStats) {
+      setAutoSuggestion(null)
+      setSuggestionNote('')
+      return
+    }
+    const { median, std, width, height } = imageStats
+    let suggestion = null
+    let note = ''
+    if (algorithm === 'CANNY') {
+      const low = Math.max(0, Math.round(Math.max(0, median * 0.66 - std * 0.2)))
+      const high = Math.min(
+        255,
+        Math.max(low + 1, Math.round(median * 1.33 + std * 0.4)),
+      )
+      suggestion = { low, high, blur: std > 15 }
+      note = `Median ${median.toFixed(0)}, std ${std.toFixed(
+        1,
+      )} baz alınarak eşikler önerildi.`
+    } else if (algorithm === 'LAPLACIAN') {
+      const ksize = width * height > 1_000_000 ? 5 : 3
+      suggestion = { ksize, blur: std > 10 }
+      note = `Çözünürlük ${width}×${height}, std ${std.toFixed(
+        1,
+      )} ⇒ kernel ${ksize}.`
+    } else if (algorithm === 'SOBEL') {
+      const ksize = std > 20 ? 5 : 3
+      suggestion = { ksize, blur: std > 12 }
+      note = `Std ${std.toFixed(1)} temel alınarak kernel ${ksize} önerildi.`
+    } else if (algorithm === 'SCHARR') {
+      suggestion = { blur: std > 8 }
+      note = `Std ${std.toFixed(1)} ⇒ blur ${std > 8 ? 'açık' : 'kapalı'} önerildi.`
+    }
+    setAutoSuggestion(suggestion)
+    if (batchMode && note) {
+      setSuggestionNote(`${note} (İlk dosya baz alınarak)`)
+    } else {
+      setSuggestionNote(note)
+    }
+  }, [algorithm, imageStats, batchMode])
+
+  const persistCustomPresets = (presets) => {
+    setCustomPresets(presets)
+    try {
+      window.localStorage.setItem('edge-presets', JSON.stringify(presets))
+    } catch {
+      // ignore storage errors silently
+    }
+  }
+
+  const exportPresets = () => {
+    if (!customPresets.length) {
+      setError('Önce en az bir özel preset kaydedin.')
+      return
+    }
+    const payload = JSON.stringify(
+      {
+        exportedAt: new Date().toISOString(),
+        version: 1,
+        presets: customPresets,
+      },
+      null,
+      2,
+    )
+    const blob = new Blob([payload], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'edge-presets.json'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const saveCustomPreset = () => {
+    if (!presetName.trim()) {
+      setError('Preset adı boş olamaz.')
+      return
+    }
+    const presetId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `preset-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
+    const base = {
+      id: presetId,
+      name: presetName.trim(),
+      algorithm,
+      blur,
+      overlayMode,
+      overlayOpacity,
+      overlayColor,
+      overlayThick,
+      enableContours,
+      minContourArea,
+      contourColor,
+    }
+    let payload = base
+    if (algorithm === 'CANNY') {
+      payload = { ...base, low: Number(low), high: Number(high) }
+    } else if (algorithm === 'LAPLACIAN') {
+      payload = { ...base, ksize: Number(laplaceKsize) }
+    } else if (algorithm === 'SOBEL') {
+      payload = { ...base, ksize: Number(sobelKsize) }
+    }
+
+    persistCustomPresets([payload, ...customPresets].slice(0, 20))
+    setPresetName('')
+    setError('')
+  }
+
+  const deleteCustomPreset = (id) => {
+    persistCustomPresets(customPresets.filter((preset) => preset.id !== id))
+    if (activePreset && customPresets.some((p) => p.id === id && p.name === activePreset)) {
+      setActivePreset(null)
+    }
+  }
+
+  const applyAutoSuggestion = () => {
+    if (!autoSuggestion) {
+      setError('Öneri için görsel istatistiği bulunamadı.')
+      return
+    }
+    resetResult()
+    setActivePreset(null)
+    if (autoSuggestion.low !== undefined) {
+      setLow(String(autoSuggestion.low))
+    }
+    if (autoSuggestion.high !== undefined) {
+      setHigh(String(autoSuggestion.high))
+    }
+    if (autoSuggestion.ksize !== undefined) {
+      if (algorithm === 'LAPLACIAN') {
+        setLaplaceKsize(String(autoSuggestion.ksize))
+      } else if (algorithm === 'SOBEL') {
+        setSobelKsize(String(autoSuggestion.ksize))
+      }
+    }
+    if (autoSuggestion.blur !== undefined) {
+      setBlur(Boolean(autoSuggestion.blur))
+    }
+    setSuggestionNote((prev) =>
+      prev ? `${prev} Değerler uygulandı.` : 'Önerilen değerler uygulandı.',
+    )
+    setError('')
+  }
+
+  const analyzeEdgeBlob = async (blob) => {
+    try {
+      const bitmap =
+        typeof createImageBitmap === 'function'
+          ? await createImageBitmap(blob)
+          : await new Promise((resolve, reject) => {
+              const img = new Image()
+              img.onload = () => resolve(img)
+              img.onerror = reject
+              img.src = URL.createObjectURL(blob)
+            })
+
+      const width = bitmap.width
+      const height = bitmap.height
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
+      ctx.drawImage(bitmap, 0, 0)
+
+      if (typeof bitmap.close === 'function') {
+        bitmap.close()
+      } else if ('src' in bitmap) {
+        URL.revokeObjectURL(bitmap.src)
+      }
+
+      const { data } = ctx.getImageData(0, 0, width, height)
+      const bins = new Array(256).fill(0)
+      let sum = 0
+      let nonZero = 0
+      const totalPixels = data.length / 4
+
+      for (let i = 0; i < data.length; i += 4) {
+        const value = data[i]
+        bins[value] += 1
+        sum += value
+        if (value > 0) nonZero += 1
+      }
+
+      const maxCount = bins.reduce((acc, val) => (val > acc ? val : acc), 0)
+
+      return {
+        bins,
+        normalized: bins.map((count) =>
+          maxCount === 0 ? 0 : Math.round((count / maxCount) * 100),
+        ),
+        mean: totalPixels === 0 ? 0 : sum / totalPixels,
+        nonZeroRatio: totalPixels === 0 ? 0 : nonZero / totalPixels,
+        totalPixels,
+      }
+    } catch (analysisError) {
+      console.error('Edge analysis failed:', analysisError)
+      return null
+    }
+  }
+
+  const buildSettingsPayload = () => ({
+    algorithm,
+    blur,
+    batchMode,
+    parameters: {
+      low,
+      high,
+      laplaceKsize,
+      sobelKsize,
+    },
+    overlay: {
+      enabled: overlayEnabled,
+      mode: overlayEnabled ? overlayMode : 'NONE',
+      color: overlayColor,
+      opacity: overlayOpacity,
+      thick: overlayThick,
+    },
+    contours: {
+      enabled: enableContours,
+      minArea: minContourArea,
+      color: contourColor,
+    },
+  })
+
+  const createShareSearchParams = () => {
+    const params = new URLSearchParams()
+    params.set('alg', algorithm)
+    if (low) params.set('low', low)
+    if (high) params.set('high', high)
+    if (laplaceKsize || sobelKsize) {
+      const kVal = algorithm === 'LAPLACIAN' ? laplaceKsize : algorithm === 'SOBEL' ? sobelKsize : laplaceKsize || sobelKsize
+      if (kVal) params.set('ksize', kVal)
+    }
+    params.set('blur', String(blur))
+    params.set('overlay', overlayEnabled ? overlayMode : 'NONE')
+    params.set('ovColor', overlayColor)
+    params.set('ovOpacity', String(overlayOpacity))
+    params.set('ovThick', String(overlayThick))
+    params.set('contours', String(enableContours))
+    if (enableContours) {
+      if (minContourArea) params.set('contourArea', minContourArea)
+      if (contourColor) params.set('contourColor', contourColor)
+    }
+    params.set('batch', String(batchMode))
+    params.set('tutorial', String(tutorialMode))
+    return params
+  }
+
+  const blobToBase64 = (blob) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        const result = reader.result
+        if (typeof result === 'string') {
+          const comma = result.indexOf(',')
+          resolve(comma !== -1 ? result.slice(comma + 1) : result)
+        } else {
+          reject(new Error('Okuma sonucu beklenen formatta değil.'))
+        }
+      }
+      reader.onerror = () => reject(reader.error ?? new Error('Blob okunamadı.'))
+      reader.readAsDataURL(blob)
+    })
+
+  const copyShareLink = async () => {
+    if (typeof window === 'undefined') {
+      setShareMessage('Tarayıcı ortamı gerekli.')
+      return
+    }
+    try {
+      const params = createShareSearchParams()
+      const newPath = `${window.location.pathname}?${params.toString()}${window.location.hash}`
+      const shareUrl = `${window.location.origin}${newPath}`
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl)
+      } else {
+        const textArea = document.createElement('textarea')
+        textArea.value = shareUrl
+        textArea.style.position = 'fixed'
+        textArea.style.opacity = '0'
+        document.body.appendChild(textArea)
+        textArea.focus()
+        textArea.select()
+        document.execCommand('copy')
+        document.body.removeChild(textArea)
+      }
+      window.history.replaceState(null, '', newPath)
+      setShareMessage('Paylaşım linki kopyalandı.')
+    } catch (err) {
+      console.error('Share link error:', err)
+      setShareMessage('Paylaşım linki kopyalanamadı.')
+    }
+  }
+
+  const downloadShareJson = async () => {
+    try {
+      const payload = {
+        version: '1.0',
+        generatedAt: new Date().toISOString(),
+        settings: buildSettingsPayload(),
+        analysis: analysis ?? null,
+      }
+      if (resultBlob) {
+        const base64 = await blobToBase64(resultBlob)
+        payload.result = {
+          mime: resultBlob.type || 'image/png',
+          size: resultBlob.size,
+          base64,
+        }
+      }
+      const jsonBlob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json',
+      })
+      const url = URL.createObjectURL(jsonBlob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `edge-share-${algorithm.toLowerCase()}.json`
+      document.body.appendChild(anchor)
+      anchor.click()
+      document.body.removeChild(anchor)
+      URL.revokeObjectURL(url)
+      setShareMessage('JSON dosyası indirildi.')
+    } catch (err) {
+      console.error('Share JSON error:', err)
+      setShareMessage('JSON indirilemedi.')
+    }
+  }
+
   return (
     <main className="container">
+      <button
+        type="button"
+        className={`tutorial-floating${tutorialMode ? ' active' : ''}`}
+        onClick={() => {
+          const next = !tutorialMode
+          setTutorialMode(next)
+          if (typeof window !== 'undefined') {
+            const params = createShareSearchParams()
+            params.set('tutorial', String(next))
+            const newPath = `${window.location.pathname}?${params.toString()}${window.location.hash}`
+            window.history.replaceState(null, '', newPath)
+          }
+        }}
+        title={tutorialMode ? 'Tutorial modunu kapat' : 'Tutorial modunu aç'}
+        aria-pressed={tutorialMode}
+        aria-label="Tutorial modu"
+      >
+        ?
+      </button>
       <header>
         <h1>Kenar Tespiti Stüdyosu</h1>
         <p>
           Görselinizi yükleyin, algoritmayı seçin ve parametreleri özelleştirin.
-          Sonucu önizleyebilir, karşılaştırabilir ve indirebilirsiniz.
+          Sonucu önizleyebilir, karşılaştırabilir, analiz edebilir ve
+          indirebilirsiniz.
         </p>
       </header>
 
       <section className="panels">
         <article className="panel">
           <h2>Orijinal</h2>
-          {previewUrl ? (
+          {batchMode ? (
+            files.length ? (
+              <div className="batch-summary">
+                <p>{files.length} görsel seçtiniz.</p>
+                <ul>
+                  {files.slice(0, 4).map((item) => (
+                    <li key={item.name}>{item.name}</li>
+                  ))}
+                  {files.length > 4 && (
+                    <li>+{files.length - 4} diğer dosya</li>
+                  )}
+                </ul>
+              </div>
+            ) : (
+              <div className="empty-state">Önce görselleri seçin.</div>
+            )
+          ) : previewUrl ? (
             <img src={previewUrl} alt="Orijinal önizleme" />
           ) : (
             <div className="empty-state">Henüz bir görsel seçilmedi</div>
@@ -184,7 +1046,37 @@ function App() {
 
         <article className="panel">
           <h2>Sonuç</h2>
-          {resultUrl ? (
+          {batchMode ? (
+            batchDownloadUrl ? (
+              <>
+                <div className="batch-result">
+                  <p>
+                    {processedFileNames.length} görsel işlendi. Sonuçları ZIP
+                    olarak indirebilirsiniz.
+                  </p>
+                  <ul>
+                    {processedFileNames.slice(0, 6).map((name) => (
+                      <li key={name}>{name}</li>
+                    ))}
+                    {processedFileNames.length > 6 && (
+                      <li>+{processedFileNames.length - 6} diğer dosya</li>
+                    )}
+                  </ul>
+                </div>
+                <a
+                  className="download-link"
+                  href={batchDownloadUrl}
+                  download="edges.zip"
+                >
+                  ZIP indir
+                </a>
+              </>
+            ) : (
+              <div className="empty-state">
+                İşlenmiş paket burada görünecek
+              </div>
+            )
+          ) : resultUrl ? (
             <>
               {compareEnabled && previewUrl ? (
                 <div className="compare-stage">
@@ -227,6 +1119,38 @@ function App() {
                   )}
                 </div>
               )}
+              {analysis && (
+                <div className="analysis-block">
+                  <div className="analysis-head">
+      <div>
+                      <span className="analysis-label">Ortalama yoğunluk</span>
+                      <strong>{analysis.mean.toFixed(1)}</strong>
+                    </div>
+                    <div>
+                      <span className="analysis-label">Kenar kapsamı</span>
+                      <strong>{Math.round(analysis.nonZeroRatio * 100)}%</strong>
+                    </div>
+                    <div>
+                      <span className="analysis-label">Piksel sayısı</span>
+                      <strong>{analysis.totalPixels.toLocaleString('tr-TR')}</strong>
+                    </div>
+                  </div>
+                  <div className="histogram" role="presentation">
+                    {analysis.normalized.map((value, idx) => (
+                      <span
+                        key={idx}
+                        className="histogram-bar"
+                        style={{ height: `${value}%` }}
+                        title={`${idx} - ${analysis.bins[idx]} piksel`}
+                      />
+                    ))}
+                  </div>
+                  <small className="histogram-note">
+                    Histogram: 0 (siyah) → 255 (beyaz) arası kenar yoğunluğu
+                    dağılımı
+                  </small>
+                </div>
+              )}
               <a className="download-link" href={resultUrl} download={downloadName}>
                 Sonucu indir
               </a>
@@ -234,26 +1158,67 @@ function App() {
           ) : (
             <div className="empty-state">
               İşlenmiş görsel burada görünecek
-            </div>
+      </div>
           )}
         </article>
       </section>
 
       <form className="controls" onSubmit={handleSubmit}>
-        <fieldset>
+        <fieldset className={tutorialMode ? 'tutorial-highlight' : ''}>
           <legend>1. Görsel</legend>
-          <label className="file-input">
-            Görsel seç
-            <input type="file" accept="image/*" onChange={handleFileChange} />
+          <label className="checkbox batch-toggle">
+            <input
+              type="checkbox"
+              checked={batchMode}
+              onChange={(event) => handleBatchToggle(event.target.checked)}
+            />
+            Batch mod (çoklu görsel, ZIP çıktı)
           </label>
-          {file && (
-            <span className="file-name">
-              {file.name} · {(file.size / 1024).toFixed(1)} KB
-            </span>
+          {batchMode ? (
+            <>
+              <label className="file-input">
+                Görselleri seç
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleBatchFilesChange}
+                />
+              </label>
+              {files.length ? (
+                <div className="file-list">
+                  {files.slice(0, 4).map((item) => (
+                    <span key={item.name}>
+                      {item.name} · {(item.size / 1024).toFixed(1)} KB
+                    </span>
+                  ))}
+                  {files.length > 4 && (
+                    <span>+{files.length - 4} diğer dosya</span>
+                  )}
+                </div>
+              ) : (
+                <span className="file-hint">
+                  Birden çok görsel seçebilirsiniz. Hepsi aynı parametrelerle
+                  işlenecek.
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              <label className="file-input">
+                Görsel seç
+                <input type="file" accept="image/*" onChange={handleFileChange} />
+              </label>
+              {file && (
+                <span className="file-name">
+                  {file.name} · {(file.size / 1024).toFixed(1)} KB
+                </span>
+              )}
+            </>
           )}
         </fieldset>
 
-        <fieldset>
+        <fieldset className={tutorialMode ? 'tutorial-highlight' : ''}>
           <legend>2. Algoritma</legend>
           <label>
             Seçim
@@ -286,8 +1251,21 @@ function App() {
           </label>
         </fieldset>
 
-        <fieldset>
+        <fieldset className={tutorialMode ? 'tutorial-highlight' : ''}>
           <legend>3. Parametreler</legend>
+          {autoSuggestion && (
+            <div className="auto-suggestion">
+              <div>
+                <strong>Auto öneri hazır</strong>
+                {suggestionNote && (
+                  <span className="auto-note">{suggestionNote}</span>
+                )}
+              </div>
+              <button type="button" onClick={applyAutoSuggestion}>
+                Auto ayarla
+        </button>
+            </div>
+          )}
           {presetsForAlgorithm.length > 0 && (
             <div className="preset-group">
               <span>Hazır ayarlar:</span>
@@ -302,6 +1280,48 @@ function App() {
                   >
                     {preset.name}
                   </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {customPresets.length > 0 && (
+            <div className="preset-group">
+              <span>Kaydedilen preset’ler:</span>
+              <div className="custom-presets">
+                {customPresets.map((preset) => (
+                  <div key={preset.id} className="custom-preset-card">
+                    <button
+                      type="button"
+                      className={`preset-btn ${activePreset === preset.name ? 'active' : ''}`}
+                      onClick={() => applyPreset(preset)}
+                    >
+                      {preset.name}
+                    </button>
+                    <div className="custom-meta-row">
+                      <span className="custom-meta">{preset.algorithm}</span>
+                      {resolveOverlayLabel(preset.overlayMode) && (
+                        <span className="custom-meta overlay-tag">
+                          {resolveOverlayLabel(preset.overlayMode)}
+                        </span>
+                      )}
+                    </div>
+                    {preset.overlayColor && (
+                      <span
+                        className="overlay-chip"
+                        style={{ backgroundColor: preset.overlayColor }}
+                        title={`Overlay rengi: ${preset.overlayColor}`}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      className="delete-preset"
+                      onClick={() => deleteCustomPreset(preset.id)}
+                      title="Preset’i sil"
+                    >
+                      ×
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -373,7 +1393,7 @@ function App() {
                   }}
                 />
               </label>
-            </div>
+      </div>
           )}
 
           {algorithm === 'SCHARR' && (
@@ -381,6 +1401,179 @@ function App() {
               Scharr operatörü ksize için sabit 3×3 kullanır; ek ayar gerekmez.
             </p>
           )}
+
+          <div className="overlay-settings">
+            <h4>Overlay ve stil</h4>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={overlayEnabled}
+                onChange={(event) => {
+                  const enabled = event.target.checked
+                  resetResult()
+                  setActivePreset(null)
+                  setOverlayEnabled(enabled)
+                  if (enabled) {
+                    const modeToUse = lastOverlayMode && lastOverlayMode !== 'NONE' ? lastOverlayMode : defaultOverlay.mode
+                    setOverlayMode(modeToUse)
+                    setLastOverlayMode(modeToUse)
+                  } else {
+                    if (overlayMode !== 'NONE') {
+                      setLastOverlayMode(overlayMode)
+                    }
+                    setOverlayMode('NONE')
+                  }
+                }}
+              />
+              Overlay uygulansın
+            </label>
+            <div className="overlay-grid">
+              <label>
+                Mod
+                <select
+                  value={overlayMode}
+                  disabled={!overlayEnabled}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    setOverlayMode(value)
+                    resetResult()
+                    setActivePreset(null)
+                    if (value !== 'NONE') {
+                      setOverlayEnabled(true)
+                      setLastOverlayMode(value)
+                    } else {
+                      setOverlayEnabled(false)
+                      setLastOverlayMode((prev) => (overlayMode !== 'NONE' ? overlayMode : prev))
+                    }
+                  }}
+                >
+                  {overlayModes.map((mode) => (
+                    <option key={mode.value} value={mode.value}>
+                      {mode.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="overlay-color-control">
+                Renk
+                <div className="overlay-color-row">
+                  <input
+                    type="color"
+                    value={overlayColor}
+                    disabled={!overlayEnabled || overlayMode === 'NONE'}
+                    onChange={(event) => {
+                      setOverlayColor(event.target.value)
+                      resetResult()
+                      setActivePreset(null)
+                    }}
+                  />
+                  <span
+                    className="overlay-chip preview"
+                    style={{ backgroundColor: overlayColor }}
+                    aria-hidden="true"
+                  />
+      </div>
+              </label>
+
+              <div className="overlay-opacity-control">
+                <label>
+                  Opaklık
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={overlayOpacity}
+                    disabled={!overlayEnabled || overlayMode === 'NONE'}
+                    onChange={(event) => {
+                      setOverlayOpacity(Number(event.target.value))
+                      resetResult()
+                      setActivePreset(null)
+                    }}
+                  />
+                </label>
+                <span>{overlayOpacity}%</span>
+              </div>
+
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={overlayThick}
+                  disabled={!overlayEnabled || overlayMode === 'NONE'}
+                  onChange={(event) => {
+                    setOverlayThick(event.target.checked)
+                    resetResult()
+                    setActivePreset(null)
+                  }}
+                />
+                Kenarları kalınlaştır
+              </label>
+            </div>
+          </div>
+
+          <div className="contour-settings">
+            <h4>Contour vurgulama</h4>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={enableContours}
+                onChange={(event) => {
+                  setEnableContours(event.target.checked)
+                  resetResult()
+                  setActivePreset(null)
+                }}
+              />
+              Contour'ları vurgula (nesne sınırlarını çiz)
+            </label>
+            {enableContours && (
+              <div className="contour-controls">
+                <label>
+                  Minimum alan
+                  <input
+                    type="number"
+                    min="0"
+                    value={minContourArea}
+                    onChange={(event) => {
+                      setMinContourArea(event.target.value)
+                      resetResult()
+                      setActivePreset(null)
+                    }}
+                  />
+                  <small>px² (daha küçük contour'lar filtrelenir)</small>
+                </label>
+                <label className="contour-color-control">
+                  Contour rengi
+                  <div className="overlay-color-row">
+                    <input
+                      type="color"
+                      value={contourColor}
+                      onChange={(event) => {
+                        setContourColor(event.target.value)
+                        resetResult()
+                        setActivePreset(null)
+                      }}
+                    />
+                    <span
+                      className="overlay-chip preview"
+                      style={{ backgroundColor: contourColor }}
+                      aria-hidden="true"
+                    />
+                  </div>
+                </label>
+              </div>
+            )}
+          </div>
+
+          <div className="param-help">
+            <span>Parametre açıklamaları</span>
+            <ul>
+              {(parameterHints[algorithm] ?? []).map((hint) => (
+                <li key={hint.label}>
+                  <strong>{hint.label}:</strong> {hint.description}
+                </li>
+              ))}
+            </ul>
+          </div>
         </fieldset>
 
         {error && <div className="error">{error}</div>}
@@ -392,9 +1585,8 @@ function App() {
             type="button"
             className="secondary"
             onClick={() => {
+              resetResult()
               setFile(null)
-              setResultUrl('')
-              setError('')
               setLow(defaultParams.low)
               setHigh(defaultParams.high)
               setLaplaceKsize(defaultParams.laplaceKsize)
@@ -404,12 +1596,102 @@ function App() {
               setActivePreset(null)
               setCompareSplit(50)
               setCompareEnabled(false)
+              setOverlayMode(defaultOverlay.mode)
+              setOverlayColor(defaultOverlay.color)
+              setOverlayOpacity(defaultOverlay.opacity)
+              setOverlayThick(defaultOverlay.thick)
+              setOverlayEnabled(true)
+              setLastOverlayMode(defaultOverlay.mode)
+              setEnableContours(false)
+              setMinContourArea('100')
+              setContourColor('#ff0000')
             }}
           >
             Sıfırla
           </button>
+          <div className="share-actions">
+            <button
+              type="button"
+              className="secondary"
+              onClick={copyShareLink}
+              disabled={loading}
+            >
+              Ayar linkini kopyala
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={downloadShareJson}
+              disabled={loading}
+            >
+              Sonucu JSON olarak kaydet
+            </button>
+          </div>
+          <button type="button" className="outline" onClick={exportPresets}>
+            Presetleri dışa aktır
+          </button>
+          <div className="save-preset">
+            <input
+              type="text"
+              placeholder="Preset adı"
+              value={presetName}
+              onChange={(event) => setPresetName(event.target.value)}
+            />
+            <button type="button" onClick={saveCustomPreset}>
+              Preset kaydet
+            </button>
+          </div>
         </div>
       </form>
+      {tutorialMode && (
+        <aside className="tutorial-panel" role="complementary">
+          <h3>Kısa rehber</h3>
+          <section className="tutorial-section">
+            <strong>1. Görsel</strong>
+            <p>
+              Tek bir görsel seçin ya da batch modu açarak birden fazla görseli ZIP
+              halinde işleyin. Batch moda geçtiğinizde önizleme ve karşılaştırma
+              kapatılır.
+            </p>
+          </section>
+          <section className="tutorial-section">
+            <strong>2. Algoritma</strong>
+            <p>
+              Canny daha klasik kenar tespiti yapar; Laplacian, Sobel ve Scharr
+              farklı türev filtreleriyle çalışır. HED (CNN) ise daha pürüzsüz
+              sonuçlar üretmek için makine öğrenmesi modeli kullanır.
+            </p>
+            <p>
+              Gaussian blur gürültüyü azaltır. Gürültülü veya düşük ışıkta çekilmiş
+              fotoğraflarda açık tutmak genellikle daha iyi sonuç verir.
+            </p>
+          </section>
+          <section className="tutorial-section">
+            <strong>3. Parametreler</strong>
+            <p>
+              Overlay, kenarları orijinal görsel üzerinde renklendirmenize izin
+              verir. Kapattığınızda saf kenar maskesini görebilirsiniz.
+            </p>
+            <p>
+              Contour vurgulama, algılanan kenarları kapalı bir şekle dönüştüğünde
+              nesne sınırlarını belirginleştirir. Minimum alan değerini artırarak
+              küçük detayları filtreleyebilirsiniz.
+            </p>
+          </section>
+          <section className="tutorial-section">
+            <strong>Paylaş & Rehberlik</strong>
+            <p>
+              Ayarlarını paylaşmak için “Ayar linkini kopyala” butonunu, çıktı ve
+              analiz sonuçlarıyla birlikte saklamak için “JSON olarak kaydet”
+              seçeneğini kullanabilirsiniz.
+            </p>
+            <p>
+              Tutorial modunu kapatmak için sağ üstteki checkbox’ı kullanın.
+            </p>
+          </section>
+        </aside>
+      )}
+      {shareMessage && <p className="share-message">{shareMessage}</p>}
     </main>
   )
 }
