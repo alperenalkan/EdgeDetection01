@@ -76,7 +76,9 @@
     "savedPresets": "Gespeicherte Presets:",
     "readyPresets": "Vorgefertigte Einstellungen:",
     "autoSuggestion": "Auto-Vorschlag bereit",
-    "applyAuto": "Auto einstellen"
+    "applyAuto": "Auto einstellen",
+    "deleteAll": "Alle löschen",
+    "deleteAllPresets": "Alle Presets löschen"
   },
   "messages": {
     "noImageSelected": "Bitte wählen Sie zuerst ein Bild aus.",
@@ -96,7 +98,8 @@
     "presetSaved": "Preset gespeichert.",
     "presetDeleted": "Preset gelöscht.",
     "noCustomPresets": "Bitte speichern Sie zuerst mindestens ein benutzerdefiniertes Preset.",
-    "shareMessage": "Freigabe-Link kopiert."
+    "shareMessage": "Freigabe-Link kopiert.",
+    "confirmDeleteAllPresets": "Sind Sie sicher, dass Sie alle Presets löschen möchten?"
   },
   "hints": {
     "scharrNote": "Der Scharr-Operator verwendet eine feste 3×3-Größe für ksize; keine zusätzliche Einstellung erforderlich.",

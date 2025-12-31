@@ -76,7 +76,9 @@
     "savedPresets": "Kaydedilen preset'ler:",
     "readyPresets": "Hazır ayarlar:",
     "autoSuggestion": "Auto öneri hazır",
-    "applyAuto": "Auto ayarla"
+    "applyAuto": "Auto ayarla",
+    "deleteAll": "Tümünü Sil",
+    "deleteAllPresets": "Tüm preset'leri sil"
   },
   "messages": {
     "noImageSelected": "Önce bir görsel seçin.",
@@ -96,7 +98,8 @@
     "presetSaved": "Preset kaydedildi.",
     "presetDeleted": "Preset silindi.",
     "noCustomPresets": "Önce en az bir özel preset kaydedin.",
-    "shareMessage": "Paylaşım linki kopyalandı."
+    "shareMessage": "Paylaşım linki kopyalandı.",
+    "confirmDeleteAllPresets": "Tüm preset'leri silmek istediğinizden emin misiniz?"
   },
   "hints": {
     "scharrNote": "Scharr operatörü ksize için sabit 3×3 kullanır; ek ayar gerekmez.",

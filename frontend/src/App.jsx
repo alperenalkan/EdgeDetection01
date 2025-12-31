@@ -739,6 +739,13 @@ function App() {
     }
   }
 
+  const deleteAllCustomPresets = () => {
+    if (window.confirm(i18n.t('messages.confirmDeleteAllPresets'))) {
+      persistCustomPresets([])
+      setActivePreset(null)
+    }
+  }
+
   const applyAutoSuggestion = () => {
     if (!autoSuggestion) {
       setError('Öneri için görsel istatistiği bulunamadı.')
@@ -1295,7 +1302,17 @@ function App() {
 
           {customPresets.length > 0 && (
             <div className="preset-group">
-              <span>{i18n.t('labels.savedPresets')}</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <span>{i18n.t('labels.savedPresets')}</span>
+                <button
+                  type="button"
+                  className="delete-all-presets"
+                  onClick={deleteAllCustomPresets}
+                  title={i18n.t('labels.deleteAllPresets')}
+                >
+                  {i18n.t('labels.deleteAll')}
+                </button>
+              </div>
               <div className="custom-presets">
                 {customPresets.map((preset) => (
                   <div key={preset.id} className="custom-preset-card">
