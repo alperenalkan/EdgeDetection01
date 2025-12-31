@@ -1,45 +1,52 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
+import i18nModule, { setLanguage, getLanguage } from './i18n'
+import tr from './locales/tr.json'
+import de from './locales/de.json'
+const i18n = i18nModule
 
-const algorithmOptions = [
-  { value: 'CANNY', label: 'Canny' },
-  { value: 'LAPLACIAN', label: 'Laplacian' },
-  { value: 'SOBEL', label: 'Sobel' },
-  { value: 'SCHARR', label: 'Scharr' },
-  { value: 'ML_HED', label: 'HED (CNN)' },
+const getAlgorithmOptions = () => [
+  { value: 'CANNY', label: i18n.t('algorithms.CANNY') },
+  { value: 'LAPLACIAN', label: i18n.t('algorithms.LAPLACIAN') },
+  { value: 'SOBEL', label: i18n.t('algorithms.SOBEL') },
+  { value: 'SCHARR', label: i18n.t('algorithms.SCHARR') },
+  { value: 'ML_HED', label: i18n.t('algorithms.ML_HED') },
 ]
 
-const presetOptions = {
+const getPresetOptions = () => ({
   CANNY: [
-    { name: 'Soft edges', description: 'Düşük eşikler, blur açık', low: 50, high: 150, blur: true },
-    { name: 'Balanced', description: 'Varsayılan değerler', low: 100, high: 200, blur: true },
-    { name: 'Hard edges', description: 'Yüksek eşikler, blur kapalı', low: 150, high: 250, blur: false },
+    { name: i18n.t('presets.CANNY.Soft edges.name'), description: i18n.t('presets.CANNY.Soft edges.description'), low: 50, high: 150, blur: true },
+    { name: i18n.t('presets.CANNY.Balanced.name'), description: i18n.t('presets.CANNY.Balanced.description'), low: 100, high: 200, blur: true },
+    { name: i18n.t('presets.CANNY.Hard edges.name'), description: i18n.t('presets.CANNY.Hard edges.description'), low: 150, high: 250, blur: false },
   ],
   LAPLACIAN: [
-    { name: 'Fine detail', description: '3×3 kernel, blur açık', ksize: 3, blur: true },
-    { name: 'Bold edges', description: '5×5 kernel, blur kapalı', ksize: 5, blur: false },
+    { name: i18n.t('presets.LAPLACIAN.Fine detail.name'), description: i18n.t('presets.LAPLACIAN.Fine detail.description'), ksize: 3, blur: true },
+    { name: i18n.t('presets.LAPLACIAN.Bold edges.name'), description: i18n.t('presets.LAPLACIAN.Bold edges.description'), ksize: 5, blur: false },
   ],
   SOBEL: [
-    { name: 'Balanced', description: '3×3 kernel, blur açık', ksize: 3, blur: true },
-    { name: 'Strong gradients', description: '5×5 kernel, blur kapalı', ksize: 5, blur: false },
+    { name: i18n.t('presets.SOBEL.Balanced.name'), description: i18n.t('presets.SOBEL.Balanced.description'), ksize: 3, blur: true },
+    { name: i18n.t('presets.SOBEL.Strong gradients.name'), description: i18n.t('presets.SOBEL.Strong gradients.description'), ksize: 5, blur: false },
   ],
   SCHARR: [
-    { name: 'Standard', description: 'Blur açık', blur: true },
-    { name: 'Raw gradients', description: 'Blur kapalı', blur: false },
+    { name: i18n.t('presets.SCHARR.Standard.name'), description: i18n.t('presets.SCHARR.Standard.description'), blur: true },
+    { name: i18n.t('presets.SCHARR.Raw gradients.name'), description: i18n.t('presets.SCHARR.Raw gradients.description'), blur: false },
   ],
   ML_HED: [],
-}
+})
 
-const overlayModes = [
-  { value: 'OVERLAY', label: 'Orijinal üzerine' },
-  { value: 'COLORIZED', label: 'Siyah zeminde renkli kenar' },
-  { value: 'NONE', label: 'Kenarsız (edge mask)' },
+const getOverlayModes = () => [
+  { value: 'OVERLAY', label: i18n.t('overlay.OVERLAY') },
+  { value: 'COLORIZED', label: i18n.t('overlay.COLORIZED') },
+  { value: 'NONE', label: i18n.t('overlay.NONE') },
 ]
 
-const overlayLabelByValue = overlayModes.reduce((acc, item) => {
-  acc[item.value] = item.label
-  return acc
-}, {})
+const getOverlayLabelByValue = () => {
+  const modes = getOverlayModes()
+  return modes.reduce((acc, item) => {
+    acc[item.value] = item.label
+    return acc
+  }, {})
+}
 
 const overlayModeToCode = {
   NONE: '0',
@@ -75,6 +82,7 @@ function hexToRgb(hex) {
 
 function resolveOverlayLabel(mode) {
   if (!mode) return null
+  const overlayLabelByValue = getOverlayLabelByValue()
   if (overlayLabelByValue[mode]) return overlayLabelByValue[mode]
   const normalized = codeToOverlayMode[mode]
   if (normalized && overlayLabelByValue[normalized]) {
@@ -85,6 +93,7 @@ function resolveOverlayLabel(mode) {
 
 function normalizeOverlayMode(mode) {
   if (!mode) return defaultOverlay.mode
+  const overlayLabelByValue = getOverlayLabelByValue()
   if (overlayLabelByValue[mode]) {
     return mode
   }
@@ -99,70 +108,20 @@ const defaultParams = {
   sobelKsize: '3',
 }
 
-const parameterHints = {
-  CANNY: [
-    {
-      label: 'Düşük Eşik',
-      description:
-        'Gradient büyüklüğü bu değerin altında kalan kenarlar bastırılır. Düşük değer daha fazla kenar yakalar ama gürültü artar.',
-    },
-    {
-      label: 'Yüksek Eşik',
-      description:
-        'Gradient büyüklüğü bu değerin üzerindeki kenarlar kesin kenar kabul edilir. Düşük eşikten yüksek olmalı.',
-    },
-    {
-      label: 'Gaussian Blur',
-      description:
-        'Gürültüyü azaltır ve yanlış kenarları engeller. Gürültülü görüntülerde açık tutmak önerilir.',
-    },
-  ],
-  LAPLACIAN: [
-    {
-      label: 'Kernel Boyutu',
-      description:
-        '2. türev operatörünün boyutu. 3 küçük detaylar için, 5 ve üzeri daha kalın kenarlar üretir.',
-    },
-    {
-      label: 'Gaussian Blur',
-      description:
-        'Derinlikli ikinci türev hesaplamasında gürültüyü bastırır. Küçük detayları korumak için kapatabilirsiniz.',
-    },
-  ],
-  SOBEL: [
-    {
-      label: 'Kernel Boyutu',
-      description:
-        'Sobel X/Y filtrenin boyutu. 3 dengeli, 5 daha güçlü ancak gürültüye duyarlı gradient üretir.',
-    },
-    {
-      label: 'Gaussian Blur',
-      description:
-        'Gradient hesaplaması öncesi yumuşatma yaparak ters köşe parçaları ve parazitleri azaltır.',
-    },
-  ],
-  SCHARR: [
-    {
-      label: 'Gaussian Blur',
-      description:
-        'Scharr sabit 3×3 ile çalışır; blur açmak özellikle yüksek gürültüde daha temiz kenar verir.',
-    },
-  ],
-  ML_HED: [
-    {
-      label: 'Model',
-      description:
-        'Holistically-Nested Edge Detection (HED) modeli kullanılır. İlk çalıştırmada model dosyalarının hazır olduğundan emin olun.',
-    },
-    {
-      label: 'Blur',
-      description:
-        'Gerekirse overlay öncesi gürültüyü azaltmak için blur ekleyebilirsiniz; edge çıktısı model tarafından üretildiği için opsiyoneldir.',
-    },
-  ],
+const getParameterHints = () => {
+  const lang = getLanguage()
+  const translations = lang === 'de' ? de : tr
+  return translations.parameterHints || {
+    CANNY: [],
+    LAPLACIAN: [],
+    SOBEL: [],
+    SCHARR: [],
+    ML_HED: [],
+  }
 }
 
 function App() {
+  const [language, setLanguageState] = useState(getLanguage())
   const [file, setFile] = useState(null)
   const [files, setFiles] = useState([])
   const [previewUrl, setPreviewUrl] = useState('')
@@ -207,6 +166,11 @@ function App() {
   const [resultBlob, setResultBlob] = useState(null)
   const [shareMessage, setShareMessage] = useState('')
   const [tutorialMode, setTutorialMode] = useState(false)
+  const [accordionOpen, setAccordionOpen] = useState({
+    image: true,
+    algorithm: true,
+    parameters: true,
+  })
 
   useEffect(() => {
     if (!file || batchMode) {
@@ -250,7 +214,7 @@ function App() {
     }
 
     const alg = params.get('alg')
-    if (alg && algorithmOptions.some((item) => item.value === alg)) {
+    if (alg && getAlgorithmOptions().some((item) => item.value === alg)) {
       setAlgorithm(alg)
     }
 
@@ -385,11 +349,11 @@ function App() {
     event.preventDefault()
     if (batchMode) {
       if (!files.length) {
-        setError('Önce en az bir görsel seçin.')
+        setError(i18n.t('messages.noImagesSelected'))
         return
       }
     } else if (!file) {
-      setError('Önce bir görsel seçin.')
+      setError(i18n.t('messages.noImageSelected'))
       return
     }
 
@@ -561,7 +525,7 @@ function App() {
     }
   }
 
-  const presetsForAlgorithm = presetOptions[algorithm] ?? []
+  const presetsForAlgorithm = (getPresetOptions()[algorithm] ?? [])
 
   useEffect(() => {
     let cancelled = false
@@ -1003,63 +967,76 @@ function App() {
             window.history.replaceState(null, '', newPath)
           }
         }}
-        title={tutorialMode ? 'Tutorial modunu kapat' : 'Tutorial modunu aç'}
+        title={tutorialMode ? i18n.t('tutorial.toggleOff') : i18n.t('tutorial.toggle')}
         aria-pressed={tutorialMode}
-        aria-label="Tutorial modu"
+        aria-label={i18n.t('tutorial.ariaLabel')}
       >
         ?
       </button>
       <header>
-        <h1>Kenar Tespiti Stüdyosu</h1>
-        <p>
-          Görselinizi yükleyin, algoritmayı seçin ve parametreleri özelleştirin.
-          Sonucu önizleyebilir, karşılaştırabilir, analiz edebilir ve
-          indirebilirsiniz.
-        </p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+          <div style={{ flex: 1 }}>
+            <h1>{i18n.t('title')}</h1>
+            <p>{i18n.t('subtitle')}</p>
+          </div>
+          <div style={{ marginLeft: '1rem' }}>
+            <select
+              value={language}
+              onChange={(e) => {
+                setLanguage(e.target.value)
+                setLanguageState(e.target.value)
+                window.location.reload()
+              }}
+              style={{ padding: '0.5rem', fontSize: '1rem' }}
+            >
+              <option value="tr">{i18n.languageNames.tr}</option>
+              <option value="de">{i18n.languageNames.de}</option>
+            </select>
+          </div>
+        </div>
       </header>
 
       <section className="panels">
         <article className="panel">
-          <h2>Orijinal</h2>
+          <h2>{i18n.t('labels.original')}</h2>
           {batchMode ? (
             files.length ? (
               <div className="batch-summary">
-                <p>{files.length} görsel seçtiniz.</p>
+                <p>{files.length} {i18n.t('messages.imagesSelected')}</p>
                 <ul>
                   {files.slice(0, 4).map((item) => (
                     <li key={item.name}>{item.name}</li>
                   ))}
                   {files.length > 4 && (
-                    <li>+{files.length - 4} diğer dosya</li>
+                    <li>+{files.length - 4} {i18n.t('messages.otherFiles')}</li>
                   )}
                 </ul>
               </div>
             ) : (
-              <div className="empty-state">Önce görselleri seçin.</div>
+              <div className="empty-state">{i18n.t('messages.selectImagesFirst')}</div>
             )
           ) : previewUrl ? (
-            <img src={previewUrl} alt="Orijinal önizleme" />
+            <img src={previewUrl} alt={i18n.t('labels.original')} />
           ) : (
-            <div className="empty-state">Henüz bir görsel seçilmedi</div>
+            <div className="empty-state">{i18n.t('messages.noImageSelectedYet')}</div>
           )}
         </article>
 
         <article className="panel">
-          <h2>Sonuç</h2>
+          <h2>{i18n.t('labels.result')}</h2>
           {batchMode ? (
             batchDownloadUrl ? (
               <>
                 <div className="batch-result">
                   <p>
-                    {processedFileNames.length} görsel işlendi. Sonuçları ZIP
-                    olarak indirebilirsiniz.
+                    {processedFileNames.length} {i18n.t('messages.imagesProcessed')}
                   </p>
                   <ul>
                     {processedFileNames.slice(0, 6).map((name) => (
                       <li key={name}>{name}</li>
                     ))}
                     {processedFileNames.length > 6 && (
-                      <li>+{processedFileNames.length - 6} diğer dosya</li>
+                      <li>+{processedFileNames.length - 6} {i18n.t('messages.otherFiles')}</li>
                     )}
                   </ul>
                 </div>
@@ -1068,24 +1045,24 @@ function App() {
                   href={batchDownloadUrl}
                   download="edges.zip"
                 >
-                  ZIP indir
+                  {i18n.t('labels.downloadZip')}
                 </a>
               </>
             ) : (
               <div className="empty-state">
-                İşlenmiş paket burada görünecek
+                {i18n.t('messages.batchResultWillAppear')}
               </div>
             )
           ) : resultUrl ? (
             <>
               {compareEnabled && previewUrl ? (
                 <div className="compare-stage">
-                  <img src={previewUrl} alt="Öncesi" className="compare-img" />
+                  <img src={previewUrl} alt={i18n.t('labels.before')} className="compare-img" />
                   <div
                     className="compare-overlay"
                     style={{ width: `${compareSplit}%` }}
                   >
-                    <img src={resultUrl} alt="Sonuç görseli" className="compare-img" />
+                    <img src={resultUrl} alt={i18n.t('labels.after')} className="compare-img" />
                   </div>
                   <div
                     className="compare-handle"
@@ -1093,7 +1070,7 @@ function App() {
                   />
                 </div>
               ) : (
-                <img src={resultUrl} alt="Sonuç görseli" />
+                <img src={resultUrl} alt={i18n.t('labels.after')} />
               )}
               {previewUrl && (
                 <div className="compare-controls">
@@ -1103,7 +1080,7 @@ function App() {
                       checked={compareEnabled}
                       onChange={(event) => setCompareEnabled(event.target.checked)}
                     />
-                    Öncesi / sonrası karşılaştır
+                    {i18n.t('labels.compare')}
                   </label>
                   {compareEnabled && (
                     <div className="slider-group">
@@ -1123,15 +1100,15 @@ function App() {
                 <div className="analysis-block">
                   <div className="analysis-head">
       <div>
-                      <span className="analysis-label">Ortalama yoğunluk</span>
+                      <span className="analysis-label">{i18n.t('hints.averageIntensity')}</span>
                       <strong>{analysis.mean.toFixed(1)}</strong>
                     </div>
                     <div>
-                      <span className="analysis-label">Kenar kapsamı</span>
+                      <span className="analysis-label">{i18n.t('hints.edgeCoverage')}</span>
                       <strong>{Math.round(analysis.nonZeroRatio * 100)}%</strong>
                     </div>
                     <div>
-                      <span className="analysis-label">Piksel sayısı</span>
+                      <span className="analysis-label">{i18n.t('hints.pixelCount')}</span>
                       <strong>{analysis.totalPixels.toLocaleString('tr-TR')}</strong>
                     </div>
                   </div>
@@ -1141,43 +1118,49 @@ function App() {
                         key={idx}
                         className="histogram-bar"
                         style={{ height: `${value}%` }}
-                        title={`${idx} - ${analysis.bins[idx]} piksel`}
+                        title={`${idx} - ${analysis.bins[idx]}`}
                       />
                     ))}
                   </div>
                   <small className="histogram-note">
-                    Histogram: 0 (siyah) → 255 (beyaz) arası kenar yoğunluğu
-                    dağılımı
+                    {i18n.t('hints.histogramNote')}
                   </small>
                 </div>
               )}
               <a className="download-link" href={resultUrl} download={downloadName}>
-                Sonucu indir
+                {i18n.t('labels.download')}
               </a>
             </>
           ) : (
             <div className="empty-state">
-              İşlenmiş görsel burada görünecek
+              {i18n.t('messages.resultWillAppear')}
       </div>
           )}
         </article>
       </section>
 
       <form className="controls" onSubmit={handleSubmit}>
-        <fieldset className={tutorialMode ? 'tutorial-highlight' : ''}>
-          <legend>1. Görsel</legend>
-          <label className="checkbox batch-toggle">
-            <input
-              type="checkbox"
-              checked={batchMode}
-              onChange={(event) => handleBatchToggle(event.target.checked)}
-            />
-            Batch mod (çoklu görsel, ZIP çıktı)
-          </label>
+        <fieldset className={`accordion-section ${tutorialMode ? 'tutorial-highlight' : ''} ${accordionOpen.image ? 'open' : 'closed'}`}>
+          <legend 
+            onClick={() => setAccordionOpen({...accordionOpen, image: !accordionOpen.image})}
+            style={{ cursor: 'pointer', userSelect: 'none' }}
+          >
+            <span className="accordion-toggle">{accordionOpen.image ? '▼' : '▶'}</span>
+            {i18n.t('sections.image')}
+          </legend>
+          <div className="accordion-content">
+            <label className="checkbox batch-toggle">
+              <input
+                type="checkbox"
+                checked={batchMode}
+                onChange={(event) => handleBatchToggle(event.target.checked)}
+              />
+              {i18n.t('labels.batchMode')}
+            </label>
           {batchMode ? (
             <>
               <label className="file-input">
-                Görselleri seç
+                {i18n.t('labels.selectImages')}
                 <input
                   type="file"
                   accept="image/*"
@@ -1193,20 +1176,19 @@ function App() {
                     </span>
                   ))}
                   {files.length > 4 && (
-                    <span>+{files.length - 4} diğer dosya</span>
+                    <span>+{files.length - 4} {i18n.t('messages.otherFiles')}</span>
                   )}
                 </div>
               ) : (
                 <span className="file-hint">
-                  Birden çok görsel seçebilirsiniz. Hepsi aynı parametrelerle
-                  işlenecek.
+                  {i18n.t('messages.canSelectMultiple')}
                 </span>
               )}
             </>
           ) : (
             <>
               <label className="file-input">
-                Görsel seç
+                {i18n.t('labels.selectImage')}
                 <input type="file" accept="image/*" onChange={handleFileChange} />
               </label>
               {file && (
@@ -1216,13 +1198,21 @@ function App() {
               )}
             </>
           )}
+          </div>
         </fieldset>
 
-        <fieldset className={tutorialMode ? 'tutorial-highlight' : ''}>
-          <legend>2. Algoritma</legend>
-          <label>
-            Seçim
-            <select
+        <fieldset className={`accordion-section ${tutorialMode ? 'tutorial-highlight' : ''} ${accordionOpen.algorithm ? 'open' : 'closed'}`}>
+          <legend 
+            onClick={() => setAccordionOpen({...accordionOpen, algorithm: !accordionOpen.algorithm})}
+            style={{ cursor: 'pointer', userSelect: 'none' }}
+          >
+            <span className="accordion-toggle">{accordionOpen.algorithm ? '▼' : '▶'}</span>
+            {i18n.t('sections.algorithm')}
+          </legend>
+          <div className="accordion-content">
+            <label>
+              {i18n.t('labels.algorithm')}
+              <select
               value={algorithm}
               onChange={(event) => {
                 setAlgorithm(event.target.value)
@@ -1230,7 +1220,7 @@ function App() {
                 setActivePreset(null)
               }}
             >
-              {algorithmOptions.map((option) => (
+              {getAlgorithmOptions().map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -1247,28 +1237,46 @@ function App() {
                 setActivePreset(null)
               }}
             />
-            Gaussian blur uygula (gürültüyü azaltır)
+            {i18n.t('labels.gaussianBlur')}
           </label>
+          <div className="param-help">
+            <span>{i18n.t('labels.parameterHelp')}</span>
+            <ul>
+              {(getParameterHints()[algorithm] ?? []).map((hint) => (
+                <li key={hint.label}>
+                  <strong>{hint.label}:</strong> {hint.description}
+                </li>
+              ))}
+            </ul>
+          </div>
+          </div>
         </fieldset>
 
-        <fieldset className={tutorialMode ? 'tutorial-highlight' : ''}>
-          <legend>3. Parametreler</legend>
-          {autoSuggestion && (
+        <fieldset className={`accordion-section ${tutorialMode ? 'tutorial-highlight' : ''} ${accordionOpen.parameters ? 'open' : 'closed'}`}>
+          <legend 
+            onClick={() => setAccordionOpen({...accordionOpen, parameters: !accordionOpen.parameters})}
+            style={{ cursor: 'pointer', userSelect: 'none' }}
+          >
+            <span className="accordion-toggle">{accordionOpen.parameters ? '▼' : '▶'}</span>
+            {i18n.t('sections.parameters')}
+          </legend>
+          <div className="accordion-content">
+            {autoSuggestion && (
             <div className="auto-suggestion">
               <div>
-                <strong>Auto öneri hazır</strong>
+                <strong>{i18n.t('labels.autoSuggestion')}</strong>
                 {suggestionNote && (
                   <span className="auto-note">{suggestionNote}</span>
                 )}
               </div>
               <button type="button" onClick={applyAutoSuggestion}>
-                Auto ayarla
-        </button>
+                {i18n.t('labels.applyAuto')}
+              </button>
             </div>
           )}
           {presetsForAlgorithm.length > 0 && (
             <div className="preset-group">
-              <span>Hazır ayarlar:</span>
+              <span>{i18n.t('labels.readyPresets')}</span>
               <div className="preset-buttons">
                 {presetsForAlgorithm.map((preset) => (
                   <button
@@ -1287,7 +1295,7 @@ function App() {
 
           {customPresets.length > 0 && (
             <div className="preset-group">
-              <span>Kaydedilen preset’ler:</span>
+              <span>{i18n.t('labels.savedPresets')}</span>
               <div className="custom-presets">
                 {customPresets.map((preset) => (
                   <div key={preset.id} className="custom-preset-card">
@@ -1330,7 +1338,7 @@ function App() {
           {algorithm === 'CANNY' && (
             <div className="fields">
               <label>
-                Düşük eşik
+                {i18n.t('labels.lowThreshold')}
                 <input
                   type="number"
                   min="0"
@@ -1343,7 +1351,7 @@ function App() {
                 />
               </label>
               <label>
-                Yüksek eşik
+                {i18n.t('labels.highThreshold')}
                 <input
                   type="number"
                   min="0"
@@ -1361,7 +1369,7 @@ function App() {
           {algorithm === 'LAPLACIAN' && (
             <div className="fields">
               <label>
-                Kernel boyutu (tek sayı)
+                {i18n.t('labels.kernelSize')}
                 <input
                   type="number"
                   min="1"
@@ -1380,7 +1388,7 @@ function App() {
           {algorithm === 'SOBEL' && (
             <div className="fields">
               <label>
-                Kernel boyutu (1, 3, 5, ...)
+                {i18n.t('labels.kernelSizeSobel')}
                 <input
                   type="number"
                   min="1"
@@ -1398,12 +1406,12 @@ function App() {
 
           {algorithm === 'SCHARR' && (
             <p className="note">
-              Scharr operatörü ksize için sabit 3×3 kullanır; ek ayar gerekmez.
+              {i18n.t('hints.scharrNote')}
             </p>
           )}
 
           <div className="overlay-settings">
-            <h4>Overlay ve stil</h4>
+            <h4>{i18n.t('labels.overlayAndStyle')}</h4>
             <label className="checkbox">
               <input
                 type="checkbox"
@@ -1425,11 +1433,11 @@ function App() {
                   }
                 }}
               />
-              Overlay uygulansın
+              {i18n.t('labels.applyOverlay')}
             </label>
             <div className="overlay-grid">
               <label>
-                Mod
+                {i18n.t('labels.mode')}
                 <select
                   value={overlayMode}
                   disabled={!overlayEnabled}
@@ -1447,7 +1455,7 @@ function App() {
                     }
                   }}
                 >
-                  {overlayModes.map((mode) => (
+                  {getOverlayModes().map((mode) => (
                     <option key={mode.value} value={mode.value}>
                       {mode.label}
                     </option>
@@ -1456,7 +1464,7 @@ function App() {
               </label>
 
               <label className="overlay-color-control">
-                Renk
+                {i18n.t('labels.color')}
                 <div className="overlay-color-row">
                   <input
                     type="color"
@@ -1478,7 +1486,7 @@ function App() {
 
               <div className="overlay-opacity-control">
                 <label>
-                  Opaklık
+                  {i18n.t('labels.opacity')}
                   <input
                     type="range"
                     min="0"
@@ -1506,13 +1514,13 @@ function App() {
                     setActivePreset(null)
                   }}
                 />
-                Kenarları kalınlaştır
+                {i18n.t('labels.thickenEdges')}
               </label>
             </div>
           </div>
 
           <div className="contour-settings">
-            <h4>Contour vurgulama</h4>
+            <h4>{i18n.t('labels.contourHighlight')}</h4>
             <label className="checkbox">
               <input
                 type="checkbox"
@@ -1523,12 +1531,12 @@ function App() {
                   setActivePreset(null)
                 }}
               />
-              Contour'ları vurgula (nesne sınırlarını çiz)
+              {i18n.t('labels.highlightContours')}
             </label>
             {enableContours && (
               <div className="contour-controls">
                 <label>
-                  Minimum alan
+                  {i18n.t('labels.minArea')}
                   <input
                     type="number"
                     min="0"
@@ -1539,10 +1547,10 @@ function App() {
                       setActivePreset(null)
                     }}
                   />
-                  <small>px² (daha küçük contour'lar filtrelenir)</small>
+                  <small>{i18n.t('hints.px2')}</small>
                 </label>
                 <label className="contour-color-control">
-                  Contour rengi
+                  {i18n.t('labels.contourColor')}
                   <div className="overlay-color-row">
                     <input
                       type="color"
@@ -1563,23 +1571,13 @@ function App() {
               </div>
             )}
           </div>
-
-          <div className="param-help">
-            <span>Parametre açıklamaları</span>
-            <ul>
-              {(parameterHints[algorithm] ?? []).map((hint) => (
-                <li key={hint.label}>
-                  <strong>{hint.label}:</strong> {hint.description}
-                </li>
-              ))}
-            </ul>
           </div>
         </fieldset>
 
         {error && <div className="error">{error}</div>}
         <div className="actions">
           <button type="submit" disabled={loading}>
-            {loading ? 'İşleniyor...' : 'Algoritmayı çalıştır'}
+            {loading ? i18n.t('labels.processing') : i18n.t('labels.runAlgorithm')}
           </button>
           <button
             type="button"
@@ -1607,7 +1605,7 @@ function App() {
               setContourColor('#ff0000')
             }}
           >
-            Sıfırla
+            {i18n.t('labels.reset')}
           </button>
           <div className="share-actions">
             <button
@@ -1616,7 +1614,7 @@ function App() {
               onClick={copyShareLink}
               disabled={loading}
             >
-              Ayar linkini kopyala
+              {i18n.t('labels.copySettingsLink')}
             </button>
             <button
               type="button"
@@ -1624,69 +1622,59 @@ function App() {
               onClick={downloadShareJson}
               disabled={loading}
             >
-              Sonucu JSON olarak kaydet
+              {i18n.t('labels.saveAsJson')}
             </button>
           </div>
           <button type="button" className="outline" onClick={exportPresets}>
-            Presetleri dışa aktır
+            {i18n.t('labels.exportPresets')}
           </button>
           <div className="save-preset">
             <input
               type="text"
-              placeholder="Preset adı"
+              placeholder={i18n.t('labels.presetName')}
               value={presetName}
               onChange={(event) => setPresetName(event.target.value)}
             />
             <button type="button" onClick={saveCustomPreset}>
-              Preset kaydet
+              {i18n.t('labels.savePreset')}
             </button>
           </div>
         </div>
       </form>
       {tutorialMode && (
         <aside className="tutorial-panel" role="complementary">
-          <h3>Kısa rehber</h3>
+          <h3>{i18n.t('tutorial.title')}</h3>
           <section className="tutorial-section">
-            <strong>1. Görsel</strong>
+            <strong>{i18n.t('tutorial.image.title')}</strong>
             <p>
-              Tek bir görsel seçin ya da batch modu açarak birden fazla görseli ZIP
-              halinde işleyin. Batch moda geçtiğinizde önizleme ve karşılaştırma
-              kapatılır.
+              {i18n.t('tutorial.image.text')}
             </p>
           </section>
           <section className="tutorial-section">
-            <strong>2. Algoritma</strong>
+            <strong>{i18n.t('tutorial.algorithm.title')}</strong>
             <p>
-              Canny daha klasik kenar tespiti yapar; Laplacian, Sobel ve Scharr
-              farklı türev filtreleriyle çalışır. HED (CNN) ise daha pürüzsüz
-              sonuçlar üretmek için makine öğrenmesi modeli kullanır.
+              {i18n.t('tutorial.algorithm.text1')}
             </p>
             <p>
-              Gaussian blur gürültüyü azaltır. Gürültülü veya düşük ışıkta çekilmiş
-              fotoğraflarda açık tutmak genellikle daha iyi sonuç verir.
+              {i18n.t('tutorial.algorithm.text2')}
             </p>
           </section>
           <section className="tutorial-section">
-            <strong>3. Parametreler</strong>
+            <strong>{i18n.t('tutorial.parameters.title')}</strong>
             <p>
-              Overlay, kenarları orijinal görsel üzerinde renklendirmenize izin
-              verir. Kapattığınızda saf kenar maskesini görebilirsiniz.
+              {i18n.t('tutorial.parameters.text1')}
             </p>
             <p>
-              Contour vurgulama, algılanan kenarları kapalı bir şekle dönüştüğünde
-              nesne sınırlarını belirginleştirir. Minimum alan değerini artırarak
-              küçük detayları filtreleyebilirsiniz.
+              {i18n.t('tutorial.parameters.text2')}
             </p>
           </section>
           <section className="tutorial-section">
-            <strong>Paylaş & Rehberlik</strong>
+            <strong>{i18n.t('tutorial.share.title')}</strong>
             <p>
-              Ayarlarını paylaşmak için “Ayar linkini kopyala” butonunu, çıktı ve
-              analiz sonuçlarıyla birlikte saklamak için “JSON olarak kaydet”
-              seçeneğini kullanabilirsiniz.
+              {i18n.t('tutorial.share.text1')}
             </p>
             <p>
-              Tutorial modunu kapatmak için sağ üstteki checkbox’ı kullanın.
+              {i18n.t('tutorial.share.text2')}
             </p>
           </section>
         </aside>

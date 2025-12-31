@@ -1,0 +1,187 @@
+{
+  "title": "Kantenerkennungs-Studio",
+  "subtitle": "Laden Sie Ihr Bild hoch, wählen Sie den Algorithmus und passen Sie die Parameter an. Sie können das Ergebnis anzeigen, vergleichen, analysieren und herunterladen.",
+  "algorithms": {
+    "CANNY": "Canny",
+    "LAPLACIAN": "Laplacian",
+    "SOBEL": "Sobel",
+    "SCHARR": "Scharr",
+    "ML_HED": "HED (CNN)"
+  },
+  "presets": {
+    "CANNY": {
+      "Soft edges": { "name": "Weiche Kanten", "description": "Niedrige Schwellenwerte, Blur aktiviert" },
+      "Balanced": { "name": "Ausgewogen", "description": "Standardwerte" },
+      "Hard edges": { "name": "Harte Kanten", "description": "Hohe Schwellenwerte, Blur deaktiviert" }
+    },
+    "LAPLACIAN": {
+      "Fine detail": { "name": "Feine Details", "description": "3×3 Kernel, Blur aktiviert" },
+      "Bold edges": { "name": "Starke Kanten", "description": "5×5 Kernel, Blur deaktiviert" }
+    },
+    "SOBEL": {
+      "Balanced": { "name": "Ausgewogen", "description": "3×3 Kernel, Blur aktiviert" },
+      "Strong gradients": { "name": "Starke Gradienten", "description": "5×5 Kernel, Blur deaktiviert" }
+    },
+    "SCHARR": {
+      "Standard": { "name": "Standard", "description": "Blur aktiviert" },
+      "Raw gradients": { "name": "Rohe Gradienten", "description": "Blur deaktiviert" }
+    }
+  },
+  "overlay": {
+    "OVERLAY": "Über Original",
+    "COLORIZED": "Farbige Kanten auf schwarzem Hintergrund",
+    "NONE": "Nur Kanten (Edge-Maske)"
+  },
+  "sections": {
+    "image": "1. Bild",
+    "algorithm": "2. Algorithmus",
+    "parameters": "3. Parameter"
+  },
+  "labels": {
+    "original": "Original",
+    "result": "Ergebnis",
+    "selectImage": "Bild auswählen",
+    "selectImages": "Bilder auswählen",
+    "batchMode": "Batch-Modus (mehrere Bilder, ZIP-Ausgabe)",
+    "algorithm": "Auswahl",
+    "gaussianBlur": "Gaußscher Blur anwenden (reduziert Rauschen)",
+    "lowThreshold": "Niedrige Schwelle",
+    "highThreshold": "Hohe Schwelle",
+    "kernelSize": "Kernel-Größe (ungerade Zahl)",
+    "kernelSizeSobel": "Kernel-Größe (1, 3, 5, ...)",
+    "runAlgorithm": "Algorithmus ausführen",
+    "processing": "Wird verarbeitet...",
+    "reset": "Zurücksetzen",
+    "download": "Ergebnis herunterladen",
+    "downloadZip": "ZIP herunterladen",
+    "compare": "Vorher / Nachher vergleichen",
+    "before": "Vorher",
+    "after": "Ergebnisbild",
+    "overlayAndStyle": "Overlay und Stil",
+    "applyOverlay": "Overlay anwenden",
+    "mode": "Modus",
+    "color": "Farbe",
+    "opacity": "Deckkraft",
+    "thickenEdges": "Kanten verdicken",
+    "contourHighlight": "Kontur-Hervorhebung",
+    "highlightContours": "Konturen hervorheben (Objektgrenzen zeichnen)",
+    "minArea": "Minimale Fläche",
+    "contourColor": "Konturfarbe",
+    "parameterHelp": "Parameter-Erklärungen",
+    "savePreset": "Preset speichern",
+    "presetName": "Preset-Name",
+    "copySettingsLink": "Einstellungs-Link kopieren",
+    "saveAsJson": "Ergebnis als JSON speichern",
+    "exportPresets": "Presets exportieren",
+    "savedPresets": "Gespeicherte Presets:",
+    "readyPresets": "Vorgefertigte Einstellungen:",
+    "autoSuggestion": "Auto-Vorschlag bereit",
+    "applyAuto": "Auto einstellen"
+  },
+  "messages": {
+    "noImageSelected": "Bitte wählen Sie zuerst ein Bild aus.",
+    "noImagesSelected": "Bitte wählen Sie zuerst mindestens ein Bild aus.",
+    "selectImagesFirst": "Bitte wählen Sie zuerst Bilder aus.",
+    "noImageSelectedYet": "Noch kein Bild ausgewählt",
+    "resultWillAppear": "Verarbeitetes Bild wird hier angezeigt",
+    "batchResultWillAppear": "Verarbeitetes Paket wird hier angezeigt",
+    "imagesSelected": "Bilder ausgewählt.",
+    "imagesProcessed": "Bilder verarbeitet. Sie können die Ergebnisse als ZIP herunterladen.",
+    "otherFiles": "weitere Dateien",
+    "canSelectMultiple": "Sie können mehrere Bilder auswählen. Alle werden mit denselben Parametern verarbeitet.",
+    "settingsLinkCopied": "Freigabe-Link kopiert.",
+    "settingsLinkFailed": "Freigabe-Link konnte nicht kopiert werden.",
+    "jsonDownloaded": "JSON-Datei heruntergeladen.",
+    "jsonFailed": "JSON konnte nicht heruntergeladen werden.",
+    "presetSaved": "Preset gespeichert.",
+    "presetDeleted": "Preset gelöscht.",
+    "noCustomPresets": "Bitte speichern Sie zuerst mindestens ein benutzerdefiniertes Preset.",
+    "shareMessage": "Freigabe-Link kopiert."
+  },
+  "hints": {
+    "scharrNote": "Der Scharr-Operator verwendet eine feste 3×3-Größe für ksize; keine zusätzliche Einstellung erforderlich.",
+    "px2": "px² (kleinere Konturen werden gefiltert)",
+    "histogramNote": "Histogramm: Kantenintensitätsverteilung zwischen 0 (schwarz) → 255 (weiß)",
+    "averageIntensity": "Durchschnittliche Intensität",
+    "edgeCoverage": "Kantenabdeckung",
+    "pixelCount": "Pixelanzahl"
+  },
+  "tutorial": {
+    "title": "Kurzanleitung",
+    "toggle": "Tutorial-Modus aktivieren",
+    "toggleOff": "Tutorial-Modus deaktivieren",
+    "ariaLabel": "Tutorial-Modus",
+    "image": {
+      "title": "1. Bild",
+      "text": "Wählen Sie ein einzelnes Bild aus oder aktivieren Sie den Batch-Modus, um mehrere Bilder als ZIP zu verarbeiten. Wenn Sie in den Batch-Modus wechseln, werden Vorschau und Vergleich deaktiviert."
+    },
+    "algorithm": {
+      "title": "2. Algorithmus",
+      "text1": "Canny führt eine klassischere Kantenerkennung durch; Laplacian, Sobel und Scharr arbeiten mit verschiedenen Ableitungsfiltern. HED (CNN) verwendet ein Machine-Learning-Modell, um glattere Ergebnisse zu erzielen.",
+      "text2": "Gaußscher Blur reduziert Rauschen. Es ist im Allgemeinen besser, ihn bei lauten oder bei schwachem Licht aufgenommenen Fotos aktiviert zu lassen."
+    },
+    "parameters": {
+      "title": "3. Parameter",
+      "text1": "Overlay ermöglicht es Ihnen, Kanten auf dem Originalbild einzufärben. Wenn Sie es deaktivieren, können Sie die reine Kantenmaske sehen.",
+      "text2": "Kontur-Hervorhebung betont Objektgrenzen, wenn erkannte Kanten zu geschlossenen Formen werden. Sie können kleine Details herausfiltern, indem Sie den Mindestflächenwert erhöhen."
+    },
+    "share": {
+      "title": "Teilen & Anleitung",
+      "text1": "Sie können die Schaltfläche \"Einstellungs-Link kopieren\" verwenden, um Ihre Einstellungen zu teilen, und die Option \"Als JSON speichern\", um sie zusammen mit Ausgabe- und Analyseergebnissen zu speichern.",
+      "text2": "Verwenden Sie das Kontrollkästchen oben rechts, um den Tutorial-Modus zu deaktivieren."
+    }
+  },
+  "parameterHints": {
+    "CANNY": [
+      {
+        "label": "Niedrige Schwelle",
+        "description": "Kanten mit Gradientengrößen unter diesem Wert werden unterdrückt. Niedrige Werte erfassen mehr Kanten, erhöhen aber das Rauschen."
+      },
+      {
+        "label": "Hohe Schwelle",
+        "description": "Kanten mit Gradientengrößen über diesem Wert werden als definitive Kanten betrachtet. Muss höher als die niedrige Schwelle sein."
+      },
+      {
+        "label": "Gaußscher Blur",
+        "description": "Reduziert Rauschen und verhindert falsche Kanten. Es wird empfohlen, es bei verrauschten Bildern aktiviert zu lassen."
+      }
+    ],
+    "LAPLACIAN": [
+      {
+        "label": "Kernel-Größe",
+        "description": "Größe des Ableitungsoperators 2. Ordnung. 3 für kleine Details, 5 und höher erzeugt dickere Kanten."
+      },
+      {
+        "label": "Gaußscher Blur",
+        "description": "Unterdrückt Rauschen bei der tiefgreifenden Berechnung der zweiten Ableitung. Sie können es deaktivieren, um kleine Details zu erhalten."
+      }
+    ],
+    "SOBEL": [
+      {
+        "label": "Kernel-Größe",
+        "description": "Größe des Sobel X/Y-Filters. 3 ist ausgewogen, 5 erzeugt stärkere, aber rauschempfindlichere Gradienten."
+      },
+      {
+        "label": "Gaußscher Blur",
+        "description": "Glättung vor der Gradientenberechnung reduziert Eckenfragmente und Störungen."
+      }
+    ],
+    "SCHARR": [
+      {
+        "label": "Gaußscher Blur",
+        "description": "Scharr arbeitet mit fester 3×3-Größe; Blur zu aktivieren gibt besonders bei hohem Rauschen sauberere Kanten."
+      }
+    ],
+    "ML_HED": [
+      {
+        "label": "Modell",
+        "description": "Das Holistically-Nested Edge Detection (HED)-Modell wird verwendet. Stellen Sie beim ersten Ausführen sicher, dass die Modelldateien bereit sind."
+      },
+      {
+        "label": "Blur",
+        "description": "Sie können optional Blur hinzufügen, um Rauschen vor dem Overlay zu reduzieren; dies ist optional, da die Kantenausgabe vom Modell generiert wird."
+      }
+    ]
+  }
+}
+

@@ -1,0 +1,187 @@
+{
+  "title": "Kenar Tespiti Stüdyosu",
+  "subtitle": "Görselinizi yükleyin, algoritmayı seçin ve parametreleri özelleştirin. Sonucu önizleyebilir, karşılaştırabilir, analiz edebilir ve indirebilirsiniz.",
+  "algorithms": {
+    "CANNY": "Canny",
+    "LAPLACIAN": "Laplacian",
+    "SOBEL": "Sobel",
+    "SCHARR": "Scharr",
+    "ML_HED": "HED (CNN)"
+  },
+  "presets": {
+    "CANNY": {
+      "Soft edges": { "name": "Soft edges", "description": "Düşük eşikler, blur açık" },
+      "Balanced": { "name": "Balanced", "description": "Varsayılan değerler" },
+      "Hard edges": { "name": "Hard edges", "description": "Yüksek eşikler, blur kapalı" }
+    },
+    "LAPLACIAN": {
+      "Fine detail": { "name": "Fine detail", "description": "3×3 kernel, blur açık" },
+      "Bold edges": { "name": "Bold edges", "description": "5×5 kernel, blur kapalı" }
+    },
+    "SOBEL": {
+      "Balanced": { "name": "Balanced", "description": "3×3 kernel, blur açık" },
+      "Strong gradients": { "name": "Strong gradients", "description": "5×5 kernel, blur kapalı" }
+    },
+    "SCHARR": {
+      "Standard": { "name": "Standard", "description": "Blur açık" },
+      "Raw gradients": { "name": "Raw gradients", "description": "Blur kapalı" }
+    }
+  },
+  "overlay": {
+    "OVERLAY": "Orijinal üzerine",
+    "COLORIZED": "Siyah zeminde renkli kenar",
+    "NONE": "Kenarsız (edge mask)"
+  },
+  "sections": {
+    "image": "1. Görsel",
+    "algorithm": "2. Algoritma",
+    "parameters": "3. Parametreler"
+  },
+  "labels": {
+    "original": "Orijinal",
+    "result": "Sonuç",
+    "selectImage": "Görsel seç",
+    "selectImages": "Görselleri seç",
+    "batchMode": "Batch mod (çoklu görsel, ZIP çıktı)",
+    "algorithm": "Seçim",
+    "gaussianBlur": "Gaussian blur uygula (gürültüyü azaltır)",
+    "lowThreshold": "Düşük eşik",
+    "highThreshold": "Yüksek eşik",
+    "kernelSize": "Kernel boyutu (tek sayı)",
+    "kernelSizeSobel": "Kernel boyutu (1, 3, 5, ...)",
+    "runAlgorithm": "Algoritmayı çalıştır",
+    "processing": "İşleniyor...",
+    "reset": "Sıfırla",
+    "download": "Sonucu indir",
+    "downloadZip": "ZIP indir",
+    "compare": "Öncesi / sonrası karşılaştır",
+    "before": "Öncesi",
+    "after": "Sonuç görseli",
+    "overlayAndStyle": "Overlay ve stil",
+    "applyOverlay": "Overlay uygulansın",
+    "mode": "Mod",
+    "color": "Renk",
+    "opacity": "Opaklık",
+    "thickenEdges": "Kenarları kalınlaştır",
+    "contourHighlight": "Contour vurgulama",
+    "highlightContours": "Contour'ları vurgula (nesne sınırlarını çiz)",
+    "minArea": "Minimum alan",
+    "contourColor": "Contour rengi",
+    "parameterHelp": "Parametre açıklamaları",
+    "savePreset": "Preset kaydet",
+    "presetName": "Preset adı",
+    "copySettingsLink": "Ayar linkini kopyala",
+    "saveAsJson": "Sonucu JSON olarak kaydet",
+    "exportPresets": "Presetleri dışa aktır",
+    "savedPresets": "Kaydedilen preset'ler:",
+    "readyPresets": "Hazır ayarlar:",
+    "autoSuggestion": "Auto öneri hazır",
+    "applyAuto": "Auto ayarla"
+  },
+  "messages": {
+    "noImageSelected": "Önce bir görsel seçin.",
+    "noImagesSelected": "Önce en az bir görsel seçin.",
+    "selectImagesFirst": "Önce görselleri seçin.",
+    "noImageSelectedYet": "Henüz bir görsel seçilmedi",
+    "resultWillAppear": "İşlenmiş görsel burada görünecek",
+    "batchResultWillAppear": "İşlenmiş paket burada görünecek",
+    "imagesSelected": "görsel seçtiniz.",
+    "imagesProcessed": "görsel işlendi. Sonuçları ZIP olarak indirebilirsiniz.",
+    "otherFiles": "diğer dosya",
+    "canSelectMultiple": "Birden çok görsel seçebilirsiniz. Hepsi aynı parametrelerle işlenecek.",
+    "settingsLinkCopied": "Paylaşım linki kopyalandı.",
+    "settingsLinkFailed": "Paylaşım linki kopyalanamadı.",
+    "jsonDownloaded": "JSON dosyası indirildi.",
+    "jsonFailed": "JSON indirilemedi.",
+    "presetSaved": "Preset kaydedildi.",
+    "presetDeleted": "Preset silindi.",
+    "noCustomPresets": "Önce en az bir özel preset kaydedin.",
+    "shareMessage": "Paylaşım linki kopyalandı."
+  },
+  "hints": {
+    "scharrNote": "Scharr operatörü ksize için sabit 3×3 kullanır; ek ayar gerekmez.",
+    "px2": "px² (daha küçük contour'lar filtrelenir)",
+    "histogramNote": "Histogram: 0 (siyah) → 255 (beyaz) arası kenar yoğunluğu dağılımı",
+    "averageIntensity": "Ortalama yoğunluk",
+    "edgeCoverage": "Kenar kapsamı",
+    "pixelCount": "Piksel sayısı"
+  },
+  "tutorial": {
+    "title": "Kısa rehber",
+    "toggle": "Tutorial modunu aç",
+    "toggleOff": "Tutorial modunu kapat",
+    "ariaLabel": "Tutorial modu",
+    "image": {
+      "title": "1. Görsel",
+      "text": "Tek bir görsel seçin ya da batch modu açarak birden fazla görseli ZIP halinde işleyin. Batch moda geçtiğinizde önizleme ve karşılaştırma kapatılır."
+    },
+    "algorithm": {
+      "title": "2. Algoritma",
+      "text1": "Canny daha klasik kenar tespiti yapar; Laplacian, Sobel ve Scharr farklı türev filtreleriyle çalışır. HED (CNN) ise daha pürüzsüz sonuçlar üretmek için makine öğrenmesi modeli kullanır.",
+      "text2": "Gaussian blur gürültüyü azaltır. Gürültülü veya düşük ışıkta çekilmiş fotoğraflarda açık tutmak genellikle daha iyi sonuç verir."
+    },
+    "parameters": {
+      "title": "3. Parametreler",
+      "text1": "Overlay, kenarları orijinal görsel üzerinde renklendirmenize izin verir. Kapattığınızda saf kenar maskesini görebilirsiniz.",
+      "text2": "Contour vurgulama, algılanan kenarları kapalı bir şekle dönüştüğünde nesne sınırlarını belirginleştirir. Minimum alan değerini artırarak küçük detayları filtreleyebilirsiniz."
+    },
+    "share": {
+      "title": "Paylaş & Rehberlik",
+      "text1": "Ayarlarını paylaşmak için \"Ayar linkini kopyala\" butonunu, çıktı ve analiz sonuçlarıyla birlikte saklamak için \"JSON olarak kaydet\" seçeneğini kullanabilirsiniz.",
+      "text2": "Tutorial modunu kapatmak için sağ üstteki checkbox'ı kullanın."
+    }
+  },
+  "parameterHints": {
+    "CANNY": [
+      {
+        "label": "Düşük Eşik",
+        "description": "Gradient büyüklüğü bu değerin altında kalan kenarlar bastırılır. Düşük değer daha fazla kenar yakalar ama gürültü artar."
+      },
+      {
+        "label": "Yüksek Eşik",
+        "description": "Gradient büyüklüğü bu değerin üzerindeki kenarlar kesin kenar kabul edilir. Düşük eşikten yüksek olmalı."
+      },
+      {
+        "label": "Gaussian Blur",
+        "description": "Gürültüyü azaltır ve yanlış kenarları engeller. Gürültülü görüntülerde açık tutmak önerilir."
+      }
+    ],
+    "LAPLACIAN": [
+      {
+        "label": "Kernel Boyutu",
+        "description": "2. türev operatörünün boyutu. 3 küçük detaylar için, 5 ve üzeri daha kalın kenarlar üretir."
+      },
+      {
+        "label": "Gaussian Blur",
+        "description": "Derinlikli ikinci türev hesaplamasında gürültüyü bastırır. Küçük detayları korumak için kapatabilirsiniz."
+      }
+    ],
+    "SOBEL": [
+      {
+        "label": "Kernel Boyutu",
+        "description": "Sobel X/Y filtrenin boyutu. 3 dengeli, 5 daha güçlü ancak gürültüye duyarlı gradient üretir."
+      },
+      {
+        "label": "Gaussian Blur",
+        "description": "Gradient hesaplaması öncesi yumuşatma yaparak ters köşe parçaları ve parazitleri azaltır."
+      }
+    ],
+    "SCHARR": [
+      {
+        "label": "Gaussian Blur",
+        "description": "Scharr sabit 3×3 ile çalışır; blur açmak özellikle yüksek gürültüde daha temiz kenar verir."
+      }
+    ],
+    "ML_HED": [
+      {
+        "label": "Model",
+        "description": "Holistically-Nested Edge Detection (HED) modeli kullanılır. İlk çalıştırmada model dosyalarının hazır olduğundan emin olun."
+      },
+      {
+        "label": "Blur",
+        "description": "Gerekirse overlay öncesi gürültüyü azaltmak için blur ekleyebilirsiniz; edge çıktısı model tarafından üretildiği için opsiyoneldir."
+      }
+    ]
+  }
+}
+
