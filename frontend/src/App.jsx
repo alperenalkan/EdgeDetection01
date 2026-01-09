@@ -43,9 +43,9 @@ const getOverlayModes = () => [
 const getOverlayLabelByValue = () => {
   const modes = getOverlayModes()
   return modes.reduce((acc, item) => {
-    acc[item.value] = item.label
-    return acc
-  }, {})
+  acc[item.value] = item.label
+  return acc
+}, {})
 }
 
 const overlayModeToCode = {
@@ -141,7 +141,7 @@ function App() {
   const [overlayColor, setOverlayColor] = useState(defaultOverlay.color)
   const [overlayOpacity, setOverlayOpacity] = useState(defaultOverlay.opacity)
   const [overlayThick, setOverlayThick] = useState(defaultOverlay.thick)
-  const [overlayEnabled, setOverlayEnabled] = useState(true)
+  const [overlayEnabled, setOverlayEnabled] = useState(false)
   const [lastOverlayMode, setLastOverlayMode] = useState(defaultOverlay.mode)
   const [analysis, setAnalysis] = useState(null)
   const [customPresets, setCustomPresets] = useState(() => {
@@ -1156,14 +1156,14 @@ function App() {
             {i18n.t('sections.image')}
           </legend>
           <div className="accordion-content">
-            <label className="checkbox batch-toggle">
-              <input
-                type="checkbox"
-                checked={batchMode}
-                onChange={(event) => handleBatchToggle(event.target.checked)}
-              />
+          <label className="checkbox batch-toggle">
+            <input
+              type="checkbox"
+              checked={batchMode}
+              onChange={(event) => handleBatchToggle(event.target.checked)}
+            />
               {i18n.t('labels.batchMode')}
-            </label>
+          </label>
           {batchMode ? (
             <>
               <label className="file-input">
@@ -1217,9 +1217,9 @@ function App() {
             {i18n.t('sections.algorithm')}
           </legend>
           <div className="accordion-content">
-            <label>
+          <label>
               {i18n.t('labels.algorithm')}
-              <select
+            <select
               value={algorithm}
               onChange={(event) => {
                 setAlgorithm(event.target.value)
@@ -1268,7 +1268,7 @@ function App() {
             {i18n.t('sections.parameters')}
           </legend>
           <div className="accordion-content">
-            {autoSuggestion && (
+          {autoSuggestion && (
             <div className="auto-suggestion">
               <div>
                 <strong>{i18n.t('labels.autoSuggestion')}</strong>
@@ -1278,7 +1278,7 @@ function App() {
               </div>
               <button type="button" onClick={applyAutoSuggestion}>
                 {i18n.t('labels.applyAuto')}
-              </button>
+        </button>
             </div>
           )}
           {presetsForAlgorithm.length > 0 && (
@@ -1615,7 +1615,7 @@ function App() {
               setOverlayColor(defaultOverlay.color)
               setOverlayOpacity(defaultOverlay.opacity)
               setOverlayThick(defaultOverlay.thick)
-              setOverlayEnabled(true)
+              setOverlayEnabled(false)
               setLastOverlayMode(defaultOverlay.mode)
               setEnableContours(false)
               setMinContourArea('100')
