@@ -171,6 +171,10 @@ function App() {
     algorithm: true,
     parameters: true,
   })
+  // Camera states
+  const [cameraActive, setCameraActive] = useState(false)
+  const [cameraStream, setCameraStream] = useState(null)
+  const [videoRef, setVideoRef] = useState(null)
 
   useEffect(() => {
     if (!file || batchMode) {
@@ -315,6 +319,67 @@ function App() {
     setAutoSuggestion(null)
     setSuggestionNote('')
   }
+
+  const startCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }, // Back camera on mobile/Raspberry Pi
+      })
+      setCameraStream(stream)
+      setCameraActive(true)
+      if (videoRef) {
+        videoRef.srcObject = stream
+      }
+    } catch (err) {
+      setError('Kamera erişimi başarısız: ' + (err.message || 'Bilinmeyen hata'))
+      console.error('Camera error:', err)
+    }
+  }
+
+  const stopCamera = () => {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach((track) => track.stop())
+      setCameraStream(null)
+      setCameraActive(false)
+      if (videoRef) {
+        videoRef.srcObject = null
+      }
+    }
+  }
+
+  const capturePhoto = () => {
+    if (!videoRef || !cameraActive) {
+      setError('Kamera aktif değil')
+      return
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = videoRef.videoWidth
+    canvas.height = videoRef.videoHeight
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(videoRef, 0, 0)
+    canvas.toBlob((blob) => {
+      if (blob) {
+        const photoFile = new File([blob], `camera-${Date.now()}.jpg`, { type: 'image/jpeg' })
+        setFile(photoFile)
+        resetResult()
+        setActivePreset(null)
+        setAnalysis(null)
+        setImageStats(null)
+        setAutoSuggestion(null)
+        setSuggestionNote('')
+        stopCamera()
+      } else {
+        setError('Fotoğraf çekilemedi')
+      }
+    }, 'image/jpeg', 0.95)
+  }
+
+  // Cleanup camera on unmount
+  useEffect(() => {
+    return () => {
+      stopCamera()
+    }
+  }, [])
 
   const handleBatchFilesChange = (event) => {
     setError('')
@@ -1198,6 +1263,49 @@ function App() {
                 {i18n.t('labels.selectImage')}
                 <input type="file" accept="image/*" onChange={handleFileChange} />
               </label>
+              <div style={{ marginTop: '0.5rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {!cameraActive ? (
+                  <button
+                    type="button"
+                    onClick={startCamera}
+                    style={{ padding: '0.5rem 1rem', fontSize: '0.9rem' }}
+                  >
+                    📷 {i18n.t('labels.openCamera') || 'Kamerayı Aç'}
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={capturePhoto}
+                      style={{ padding: '0.5rem 1rem', fontSize: '0.9rem', backgroundColor: '#28a745', color: 'white' }}
+                    >
+                      📸 {i18n.t('labels.capturePhoto') || 'Fotoğraf Çek'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={stopCamera}
+                      style={{ padding: '0.5rem 1rem', fontSize: '0.9rem' }}
+                    >
+                      ❌ {i18n.t('labels.closeCamera') || 'Kamerayı Kapat'}
+                    </button>
+                  </>
+                )}
+              </div>
+              {cameraActive && (
+                <div style={{ marginTop: '0.5rem', width: '100%', maxWidth: '400px' }}>
+                  <video
+                    ref={(el) => {
+                      setVideoRef(el)
+                      if (el && cameraStream) {
+                        el.srcObject = cameraStream
+                      }
+                    }}
+                    autoPlay
+                    playsInline
+                    style={{ width: '100%', borderRadius: '4px', border: '1px solid #ddd' }}
+                  />
+                </div>
+              )}
               {file && (
                 <span className="file-name">
                   {file.name} · {(file.size / 1024).toFixed(1)} KB
